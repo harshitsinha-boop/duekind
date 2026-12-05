@@ -5,6 +5,8 @@ import { CButton, CFormInput, CFormSelect, CPlaceholder, CTable, CTableBody, CTa
 export interface Column<T> {
   key: string;
   header: React.ReactNode;
+  /** An ⓘ explainer shown beside the header, outside the sort button (a button can't contain a button). */
+  hint?: React.ReactNode;
   render?: (row: T) => React.ReactNode;
   /** value used for sorting/searching; defaults to row[key] */
   value?: (row: T) => string | number;
@@ -87,6 +89,7 @@ export function DataTable<T extends Record<string, any>>({
                       {c.header}{sort?.key === c.key ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}
                     </button>
                   )}
+                  {c.hint}
                 </CTableHeaderCell>
               ))}
             </CTableRow>

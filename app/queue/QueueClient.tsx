@@ -21,10 +21,10 @@ export function QueueClient({ rows, total }: { rows: QueueRow[]; total: number }
     { key: 'rank', header: '#', align: 'end' },
     { key: 'name', header: 'Borrower', render: (r) => <span>{FLAG[r.market]} {r.name}<div className="small text-body-secondary">{r.product} · {LANG[r.language]}</div></span> },
     { key: 'amount_due_inr', header: 'Overdue', align: 'end', render: (r) => money(r.amount_due, r.currency, 'en') },
-    { key: 'months_behind', header: <Explain term="dpd">Behind</Explain>, align: 'center', render: (r) => r.dpd_bucket },
-    { key: 'strategy', header: <Explain term="strategy">Strategy</Explain>, render: (r) => <CBadge color={r.strategy === 'Hardship check' ? 'warning' : r.strategy === 'Partial settlement' ? 'info' : r.strategy === 'Payment plan' ? 'primary' : 'success'}>{r.strategy}</CBadge> },
-    { key: 'risk_score', header: <Explain term="risk score">Risk</Explain>, align: 'center', render: (r) => <StatusPill tone={riskTone(r.risk_score)}>{r.risk_score.toFixed(0)}</StatusPill> },
-    { key: 'priority_score', header: <Explain term="priority">Priority</Explain>, align: 'end', render: (r) => r.priority_score.toFixed(0) },
+    { key: 'months_behind', header: 'Behind', hint: <Explain term="dpd" iconOnly />, align: 'center', render: (r) => r.dpd_bucket },
+    { key: 'strategy', header: 'Strategy', hint: <Explain term="strategy" iconOnly />, render: (r) => <CBadge color={r.strategy === 'Hardship check' ? 'warning' : r.strategy === 'Partial settlement' ? 'info' : r.strategy === 'Payment plan' ? 'primary' : 'success'}>{r.strategy}</CBadge> },
+    { key: 'risk_score', header: 'Risk', hint: <Explain term="risk score" iconOnly />, align: 'center', render: (r) => <StatusPill tone={riskTone(r.risk_score)}>{r.risk_score.toFixed(0)}</StatusPill> },
+    { key: 'priority_score', header: 'Priority', hint: <Explain term="priority" iconOnly />, align: 'end', render: (r) => r.priority_score.toFixed(0) },
     { key: 'act', header: '', sortable: false, value: () => '', render: (r) => (
       <span className="d-flex gap-1 justify-content-end">
         <CButton size="sm" color="secondary" variant="outline" onClick={() => setWhy(r)}>Why?</CButton>

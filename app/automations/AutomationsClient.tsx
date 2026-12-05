@@ -58,7 +58,7 @@ export function AutomationsClient({ jobs, runs, outbox, liveSending }: { jobs: J
                 </div>
                 <p className="mb-2">{j.description}</p>
                 <div className="small text-body-secondary mb-1">🕗 {j.scheduleHuman}</div>
-                <div className="small text-body-secondary mb-3">{last ? `Last run ${ago(last.started_at)} (${last.trigger}): ${last.summary}` : 'Never run yet.'}</div>
+                <div className="small text-body-secondary mb-3" suppressHydrationWarning>{last ? `Last run ${ago(last.started_at)} (${last.trigger}): ${last.summary}` : 'Never run yet.'}</div>
                 <div className="d-flex gap-2 align-items-center flex-wrap">
                   {liveSending && <CFormInput type="password" size="sm" placeholder="Passcode" aria-label="Demo passcode" value={passcode} onChange={(e) => setPasscode(e.target.value)} style={{ maxWidth: 160 }} />}
                   <CButton color="primary" size="sm" disabled={busy === j.id} onClick={() => run(j.id)}>{busy === j.id ? 'Running…' : '▶ Run now'}</CButton>
@@ -84,7 +84,7 @@ export function AutomationsClient({ jobs, runs, outbox, liveSending }: { jobs: J
                     <div className="flex-grow-1 min-w-0">
                       <div className="d-flex justify-content-between gap-2 flex-wrap">
                         <span><b>{m.subject || '(no subject)'}</b> <span className="text-body-secondary small">to {m.target_label}</span></span>
-                        <span className="d-flex gap-2 align-items-center"><StatusPill tone={PILL[m.status].tone}>{PILL[m.status].label}</StatusPill><span className="small text-body-secondary">{ago(m.created_at)}</span></span>
+                        <span className="d-flex gap-2 align-items-center"><StatusPill tone={PILL[m.status].tone}>{PILL[m.status].label}</StatusPill><span className="small text-body-secondary" suppressHydrationWarning>{ago(m.created_at)}</span></span>
                       </div>
                       {open !== m.id && <div className="small text-body-secondary" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{m.body}</div>}
                     </div>
