@@ -5,9 +5,11 @@ import {
   CAlert, CBadge, CButton, CButtonGroup, CCard, CCardBody, CCardHeader, CCol, CFormCheck, CFormInput, CFormSelect, CRow, CSpinner,
 } from '@coreui/react';
 import { Explain } from '@/components/ExplainTooltip';
+import { useSendToast } from '@/components/OutboxToast';
 import { PHRASES } from '@/lib/duekind/personas';
 import { money, planNumbers } from '@/lib/duekind/text';
 import { EXIT_LABEL, STEPPER, type AccountRow, type Lang, type Offer, type Promise_, type State, type Turn } from '@/lib/duekind/types';
+import type { SendResult } from '@/lib/integrations/types';
 import { ComplianceChecklist } from './ComplianceChecklist';
 import { WhatsAppBubble } from './WhatsAppBubble';
 
@@ -19,7 +21,8 @@ const INITIAL: CallState = { state: 'GREETING', identityVerified: false, nameCon
 const LANG_LABEL: Record<Lang, string> = { en: 'English', hinglish: 'Hinglish', hi: 'हिन्दी Hindi', ar: 'العربية Arabic' };
 const SPEECH_LANG = (l: Lang, market: string) => (l === 'ar' ? 'ar-AE' : l === 'hi' ? 'hi-IN' : market === 'AE' ? 'en-AE' : 'en-IN');
 
-interface PostResult { post: { outcomeLabel: string; summary: string; crmNote: string; whatsapp: string | null; nextAction: string; outcome: string }; audit: { violations: string[] }; id: string }
+/** `sent` = what the server sent (or logged as "would have sent") when the call ended: WhatsApp confirmation, escalation alert. */
+interface PostResult { post: { outcomeLabel: string; summary: string; crmNote: string; whatsapp: string | null; nextAction: string; outcome: string }; audit: { violations: string[] }; id: string; sent?: SendResult[] }
 
 /** Quick replies so anyone can play the borrower without typing. */
 function chips(state: State, a: AccountRow, lang: Lang): { label: string; text: string }[] {
@@ -72,6 +75,7 @@ export function CallConsole({ account, liveConfig, compact = false }: { account:
   const [error, setError] = useState('');
   const [input, setInput] = useState('');
   const [post, setPost] = useState<PostResult | null>(null);
+  const toast = useSendToast();
   const [listening, setListening] = useState(false);
   const [voiceOk, setVoiceOk] = useState(true);
   const endRef = useRef<HTMLDivElement>(null);
@@ -108,9 +112,9 @@ export function CallConsole({ account, liveConfig, compact = false }: { account:
         body: JSON.stringify({ accountId: account.id, lang, engine: mode === 'voice' ? 'browser' : 'text', agentKind: agent, finalState, transcript: t, offers: offs, promise: pr, lastOffer: s.lastOffer, guardFlags: fl, blocked: bl, offersCorrected: co }),
       });
       const j = await r.json();
-      if (r.ok) setPost(j); else setError(j.error ?? 'Could not save the call');
+      if (r.ok) { setPost(j); if (j.sent?.length) toast(j.sent); } else setError(j.error ?? 'Could not save the call');
     } catch { setError('Could not save the call'); }
-  }, [account.id, lang, mode, agent]);
+  }, [account.id, lang, mode, agent, toast]);
 
   const send = useCallback(async (text: string) => {
     if (busy || ended) return;
@@ -260,7 +264,12 @@ export function CallConsole({ account, liveConfig, compact = false }: { account:
                       <ComplianceChecklist flags={flags} violations={post.audit.violations} />
                     </CCol>
                     <CCol md={6}>
-                      {post.post.whatsapp ? <WhatsAppBubble text={post.post.whatsapp} rtl={lang === 'ar'} /> : <p className="small text-body-secondary">No WhatsApp message – only sent after a promise to pay.</p>}
+                      {post.post.whatsapp
+                        ? (() => {
+                            const wa = post.sent?.find((s) => s.channel === 'whatsapp');
+                            return <WhatsAppBubble text={post.post.whatsapp} rtl={lang === 'ar'} status={wa?.status} error={wa?.error} callId={post.post.outcome === 'promise' ? post.id : undefined} />;
+                          })()
+                        : <p className="small text-body-secondary">No WhatsApp message – only sent after a promise to pay.</p>}
                       <div className="d-flex gap-2 mt-2">
                         <CButton color="primary" onClick={reset}>↻ Call again</CButton>
                         <Link href="/calls" className="btn btn-outline-secondary">See all saved calls</Link>

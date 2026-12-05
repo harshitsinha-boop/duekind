@@ -41,7 +41,7 @@ export const APP = {
     'Verify identity (year of birth, checked by the server – never by the AI).',
     'Listen, classify the situation (forgot, short of cash, hardship, dispute, busy, stop calling).',
     'Offer a plan; every offer is checked against policy limits on the server before it is spoken.',
-    'Close with a promise (amount, date, method), then write the CRM note and a WhatsApp confirmation.',
+    'Close with a promise (amount, date, method), write the CRM note, and send the WhatsApp confirmation in the borrower’s language (in the demo, to the owner’s own phone: it stands in for the borrower).',
   ],
   paidTier: [
     'Two-way WhatsApp follow-ups and payment links (Gupshup / Twilio) with payment webhooks closing the loop.',

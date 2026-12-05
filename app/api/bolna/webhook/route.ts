@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { parseTranscript, TERMINAL } from '@/lib/duekind/bolna';
 import { callByExecution, insertCall, updateCall } from '@/lib/duekind/calls';
+import { confirmPromise } from '@/lib/duekind/outbound';
 import { auditTranscript, postCall } from '@/lib/duekind/postcall';
 import { getAccount } from '@/lib/duekind/queries';
 import { parseYear } from '@/lib/duekind/text';
@@ -8,10 +9,12 @@ import { tokenOk } from '@/lib/duekind/token';
 import { LENDER, type Outcome } from '@/lib/duekind/types';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 30;
 
 /**
  * Bolna posts execution updates here (queued -> in-progress -> completed).
  * Only "completed" carries the transcript, recording and cost; other terminal statuses just close the row.
+ * A completed call with a logged promise also sends the WhatsApp confirmation (once, even if Bolna repeats the update).
  */
 export async function POST(req: Request) {
   if (!tokenOk(req)) return NextResponse.json({ error: 'unauthorised' }, { status: 401 });
@@ -56,5 +59,6 @@ export async function POST(req: Request) {
     cost_usd: Number.isFinite(cost) ? cost : null,
     summary: post?.summary ?? null, crm_note: post?.crmNote ?? null, whatsapp: post?.whatsapp ?? null, next_action: post?.nextAction ?? null,
   });
-  return NextResponse.json({ ok: true });
+  const wa = await confirmPromise(call.id);
+  return NextResponse.json({ ok: true, whatsapp: wa?.status ?? null });
 }

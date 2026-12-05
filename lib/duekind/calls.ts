@@ -3,12 +3,17 @@ import { query } from '@/lib/db';
 import type { ArenaResult } from './arena';
 import type { Outcome, Turn } from './types';
 
+/** How the WhatsApp confirmation went. 'sending' is the short-lived claim that keeps a repeated webhook from sending it twice. */
+export type WhatsAppState = 'sent' | 'mocked' | 'failed' | 'sending';
+
 export interface CallRow {
   id: string; account_id: string; source: string; engine: string; agent_kind: string; persona: string | null; language: string; status: string;
   transcript: Turn[]; outcome: Outcome | null; promise_amount: number | null; promise_date: string | null; promise_method: string | null;
   objection: string | null; sentiment: string | null; compliance_flags: string[]; blocked_replies: number; offers_corrected: number; turns: number;
   summary: string | null; crm_note: string | null; whatsapp: string | null; next_action: string | null; bolna_execution_id: string | null;
   recording_url: string | null; cost_usd: number | null; created_at: string; name?: string; currency?: string;
+  /** null = no confirmation attempted (no promise, or an arena run). */
+  whatsapp_status: WhatsAppState | null; whatsapp_error: string | null; whatsapp_outbox_id: number | null;
 }
 
 export const newId = (p: string) => `${p}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
@@ -44,6 +49,8 @@ function parse(r: any): CallRow {
     promise_amount: r.promise_amount === null ? null : Number(r.promise_amount),
     cost_usd: r.cost_usd === null ? null : Number(r.cost_usd),
     blocked_replies: Number(r.blocked_replies), offers_corrected: Number(r.offers_corrected), turns: Number(r.turns),
+    whatsapp_status: r.whatsapp_status ?? null, whatsapp_error: r.whatsapp_error ?? null,
+    whatsapp_outbox_id: r.whatsapp_outbox_id === null || r.whatsapp_outbox_id === undefined ? null : Number(r.whatsapp_outbox_id),
     created_at: String(r.created_at),
   };
 }

@@ -2,11 +2,14 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { outcomeOf } from '@/lib/duekind/agent';
 import { insertCall } from '@/lib/duekind/calls';
+import { confirmPromise } from '@/lib/duekind/outbound';
 import { auditTranscript, postCall } from '@/lib/duekind/postcall';
 import { getAccount } from '@/lib/duekind/queries';
 import { LENDER, STATES } from '@/lib/duekind/types';
+import type { SendResult } from '@/lib/integrations/types';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 30;
 
 const offer = z.object({ first_payment: z.number(), installments: z.number(), discount_pct: z.number() });
 const body = z.object({
@@ -24,7 +27,10 @@ const body = z.object({
   offersCorrected: z.number().int().default(0),
 });
 
-/** Ends a browser/text call: independent audit, CRM note, WhatsApp text, saved to the calls gallery. */
+/**
+ * Ends a browser/text call: independent audit, CRM note, WhatsApp text, saved to the calls gallery.
+ * After a promise the confirmation goes to the owner's WhatsApp (or the Outbox in mock mode); `sent` reports what happened.
+ */
 export async function POST(req: Request) {
   const parsed = body.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ error: 'Bad request' }, { status: 400 });
@@ -42,5 +48,8 @@ export async function POST(req: Request) {
     compliance_flags: [...new Set([...b.guardFlags, ...audit.violations])], blocked_replies: b.blocked, offers_corrected: b.offersCorrected, turns,
     summary: post.summary, crm_note: post.crmNote, whatsapp: post.whatsapp, next_action: post.nextAction,
   });
-  return NextResponse.json({ id, post, audit });
+  const sent: SendResult[] = [];
+  const wa = await confirmPromise(id);
+  if (wa) sent.push(wa);
+  return NextResponse.json({ id, post, audit, sent });
 }

@@ -4,6 +4,7 @@ import { CBadge, CButton, CButtonGroup, CCard, CCardBody, CCol, CRow } from '@co
 import type { CallRow } from '@/lib/duekind/calls';
 import { ComplianceChecklist } from '@/components/duekind/ComplianceChecklist';
 import { WhatsAppBubble } from '@/components/duekind/WhatsAppBubble';
+import { WhatsAppStatus } from '@/components/duekind/WhatsAppStatus';
 
 const OUT: Record<string, string> = { promise: 'Promise to pay', callback: 'Callback', hardship: 'Human hand-off', dispute: 'Dispute logged', wrong_person: 'Polite exit', dnc: 'Do-not-call', no_resolution: 'No agreement' };
 const SRC: Record<string, string> = { bolna: '📞 Phone (Bolna)', live: '🖥️ Browser demo', arena: '🎭 Arena' };
@@ -30,6 +31,7 @@ export function CallsClient({ calls }: { calls: CallRow[] }) {
               </div>
               <div className="d-flex gap-2 align-items-center">
                 {c.outcome && <CBadge color={c.outcome === 'promise' ? 'success' : 'info'}>{OUT[c.outcome]}</CBadge>}
+                <WhatsAppStatus status={c.whatsapp_status} error={c.whatsapp_error} />
                 {c.blocked_replies + c.offers_corrected > 0 && <CBadge color="warning">🛡️ {c.blocked_replies + c.offers_corrected} fixed</CBadge>}
                 <CButton size="sm" color="secondary" variant="outline" onClick={() => setOpen(open === c.id ? null : c.id)} aria-expanded={open === c.id}>{open === c.id ? 'Close' : 'Open'}</CButton>
               </div>
@@ -43,7 +45,7 @@ export function CallsClient({ calls }: { calls: CallRow[] }) {
                 <CCol md={5}>
                   {c.next_action && <p className="small"><b>Next step:</b> {c.next_action}</p>}
                   <ComplianceChecklist flags={c.compliance_flags} violations={c.source === 'bolna' ? c.compliance_flags : []} />
-                  {c.whatsapp && <div className="mt-2"><WhatsAppBubble text={c.whatsapp} rtl={c.language === 'ar'} /></div>}
+                  {c.whatsapp && <div className="mt-2"><WhatsAppBubble text={c.whatsapp} rtl={c.language === 'ar'} status={c.whatsapp_status} error={c.whatsapp_error} callId={c.outcome === 'promise' && c.source !== 'arena' ? c.id : undefined} /></div>}
                   {c.cost_usd !== null && <p className="small mt-2">Call cost reported by Bolna: {c.cost_usd}</p>}
                 </CCol>
               </CRow>
