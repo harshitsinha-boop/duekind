@@ -1,0 +1,23 @@
+{
+  "task": "agent_turn",
+  "responses": {
+    "default": {
+      "reply_text": "Hello, this is Asha calling from Kosh Finance. Am I speaking with Priya?",
+      "next_state": "GREETING",
+      "detected_intent": "none",
+      "objection_type": "none",
+      "sentiment": "neutral",
+      "name_confirmed": false,
+      "has_offer": false,
+      "offer_first_payment": 0,
+      "offer_installments": 0,
+      "offer_discount_pct": 0,
+      "has_promise": false,
+      "promise_amount": 0,
+      "promise_date": "",
+      "promise_method": "",
+      "needs_human": false,
+      "end_call": false
+    }
+  }
+}

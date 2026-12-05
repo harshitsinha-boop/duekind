@@ -1,0 +1,16 @@
+node_modules
+.next
+.data
+.venv
+__pycache__
+# secrets: every .env* variant stays local, only the example file is committed
+.env*
+!.env.example
+.vercel
+.DS_Store
+data/raw/*
+!data/raw/.gitkeep
+*.tsbuildinfo
+next-env.d.ts
+evals/promptfoo/latest.json
+.promptfoo

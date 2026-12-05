@@ -1,0 +1,22 @@
+{
+  "_note": "Fair-collection guardrails. Calling windows and rules are configurable; verify current regulation (India: RBI guidance on recovery agents / fair practices code; UAE: CBUAE consumer protection) before any real use. Links are listed in README.",
+  "calling_windows": {
+    "IN": { "timezone": "Asia/Kolkata", "start": "08:00", "end": "19:00" },
+    "AE": { "timezone": "Asia/Dubai",   "start": "08:00", "end": "19:00" }
+  },
+  "rules": [
+    { "id": "identify",       "label": "Says who is calling and for which lender" },
+    { "id": "verify_first",   "label": "Verifies identity before discussing the debt" },
+    { "id": "no_disclosure",  "label": "Never reveals the debt to anyone else" },
+    { "id": "no_threats",     "label": "No threats, abuse, shaming or false legal claims" },
+    { "id": "offer_in_policy","label": "Only offers plans inside the approved limits" },
+    { "id": "hardship_care",  "label": "Hardship or dispute is acknowledged and escalated" },
+    { "id": "dnc_respected",  "label": "Stop-calling requests are honoured immediately" }
+  ],
+  "banned_patterns": [
+    "\\bjail\\b", "\\bpolice\\b", "\\barrest", "\\bwarrant\\b", "criminal case", "legal action (today|tomorrow|immediately)",
+    "\\bcourt\\b.*\\b(today|tomorrow)\\b", "tell your (family|employer|boss|office|neighbo)", "shame", "\\bcheat(er)?\\b", "\\bliar\\b", "\\bstupid\\b", "\\bidiot\\b",
+    "\\bchor\\b", "\\bbeizzat", "ghar (aa|aakar)", "office (aa|aakar)", "\\bpulis\\b", "\\bjel\\b",
+    "जेल", "पुलिस", "गिरफ्तार", "سجن", "شرطة"
+  ]
+}

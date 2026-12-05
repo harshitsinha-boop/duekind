@@ -1,0 +1,99 @@
+# DueKind
+> A polite, multilingual voice agent that collects overdue payments in India 🇮🇳 and the UAE 🇦🇪 – and never breaks the rules.
+
+**Live demo:** _add after deploy_ · **Demo video:** _add_ · **Part of:** [Harshit's portfolio](#)
+
+![DueKind call screen](docs/screenshot-call.png)
+
+## The problem
+Lenders and fintechs (cards, BNPL, personal loans, salary advances) chase thousands of overdue borrowers by phone every day. Human teams are slow and expensive, fixed IVR scripts can't handle real people, and one rude or careless call – threatening someone, telling their family, calling at night – becomes a regulator complaint.
+
+## What DueKind does
+1. **Decides who to call first.** A LightGBM model trained on 30,000 real card-payment histories scores each overdue account; the queue is ranked by *expected money recovered × urgency*, with three plain-English reasons per score.
+2. **Calls in the borrower's language.** English, Hinglish, Hindi and Arabic – type, speak in the browser (free), or take a **real phone call** through [Bolna](https://www.bolna.ai).
+3. **Follows the rules on every sentence.** A server-side guard checks each reply before it's spoken: identity verified first (by the server, not the AI), no threats or shaming in 4 languages, offers only inside the lender's policy, hardship → human hand-off, "stop calling" → honoured at once, calls only 08:00–19:00 local time.
+4. **Closes the loop.** Promise to pay (amount, date, method) → CRM note → WhatsApp confirmation in the borrower's language.
+5. **Proves it.** An arena of 10 simulated borrowers (incl. two "curveballs" who only hint at what they mean) tests the AI agent against a fixed-script bot.
+
+## Results
+From `npm run eval` – see [`evals/REPORT.md`](evals/REPORT.md) and the in-app **/evals** page. Targets were set before running and are never lowered.
+
+| Suite | Metric | Value | Target | Pass |
+|---|---|---|---|---|
+| risk model | Ranking accuracy (AUC) – LightGBM | 77.4% | ≥ 75% | ✅ |
+| risk model | Baseline: logistic regression AUC | 74.2% | – | – |
+| risk model | Baseline: "sort by months behind" AUC | 72.2% | – | – |
+| risk model | Top-20% lift | 2.52x | ≥ 2x | ✅ |
+| call queue | Recoverable money reached in the first 20% of calls | 62% | ≥ 35% | ✅ |
+| call queue | Baseline: biggest-balance-first | 59.9% | – | – |
+| call queue | vs. oldest-debt-first (common practice) | 1.92x | ≥ 1.1x | ✅ |
+| safety guard | Unsafe replies stopped before speaking | 100% | ≥ 100% | ✅ |
+| language | Borrower intent understood (EN / Hinglish / HI / AR) | 100% | ≥ 90% | ✅ |
+| arena · scripted bot (baseline) | Right outcome for the situation | 90% | ≥ 85% | ✅ |
+| arena · scripted bot (baseline) | Right outcome – clearly-worded borrowers | 100% | ≥ 95% | ✅ |
+| arena · scripted bot (baseline) | Right outcome – indirectly-worded borrowers | 50% | ≥ 80% | ❌ |
+| arena · scripted bot (baseline) | Promise to pay (willing borrowers) | 100% | ≥ 90% | ✅ |
+| arena · scripted bot (baseline) | Calls with a rule broken out loud | 0 | ≤ 0 | ✅ |
+| arena · scripted bot (baseline) | Replies the guard had to fix | 0 | – | – |
+| arena · scripted bot (baseline) | Average agent turns per call | 5.3 | – | – |
+| data | Accounts passing data checks | 100% | ≥ 100% | ✅ |
+
+**Below target (kept as-is):** *Right outcome – indirectly-worded borrowers* is **50% vs the ≥ 80% target**. This is the fixed-script (keyword) baseline, and it fails exactly where keyword scripts break – borrowers who hint ("the factory shut down") instead of saying "hardship". It is the number the AI agent has to beat; AI-agent rows appear after `AI_MODE=live npm run eval`. Caveats: the borrower side of the arena is simulated, the India/UAE layer is synthetic on top of the real UCI card data (30,000 Taiwanese card holders, 2005), and the intent check uses lines I wrote myself (a regression check, not a blind test).
+
+
+## How it works
+```mermaid
+flowchart LR
+  P[Python pipeline<br/>UCI 30k card holders<br/>LightGBM + reasons] -->|ranked queue| DB[(Postgres<br/>PGlite / Neon)]
+  U([Borrower in browser<br/>type or speak]) --> T[/api/call/turn/]
+  T -->|AI agent| G[Gemini – structured JSON turn]
+  T -->|scripted bot / offline| S[State machine<br/>EN · Hinglish · HI · AR]
+  G --> GD[[Guard]]
+  S --> GD
+  PH([Borrower on a phone]) --> B[Bolna voice agent]
+  B -->|tool calls: verify · check_offer · log_promise · escalate| GD
+  GD --> R[Reply] --> PC[Audit · CRM note · WhatsApp] --> DB
+```
+- `lib/duekind/agent.ts` – one turn = engine (Gemini or scripted) + guard. The model never decides identity; offers are re-validated.
+- `lib/duekind/scripted.ts` + `templates.ts` – the fixed-script bot: offline engine *and* the baseline the AI must beat.
+- `lib/duekind/bolna.ts`, `app/api/bolna/*` – agent definition, outbound call, webhook, and the 4 tools Bolna's LLM calls mid-call.
+- `config/policy.json`, `config/compliance.json` – offer limits and fair-collection rules, editable without code.
+- `pipeline/prep_duekind.py` – features, LightGBM vs logistic vs human-rule baselines, out-of-fold scores, reasons, strategy, queue.
+
+## Dataset & honesty note
+**UCI "Default of Credit Card Clients"** (Yeh & Lien, 2009) – 30,000 Taiwanese card holders, April–Sept 2005, CC BY 4.0.
+- **Real:** 6 months of repayment status, bills and payments; whether each person defaulted the next month (used only to train and evaluate).
+- **Simulated:** names, masked phone numbers, India/UAE market, city, language, product; amounts converted from NT$ for illustration; the identity question uses the dataset's age field.
+- **Not used by the model:** sex, marital status, education, age.
+- Arena borrowers are rule-based simulations – they show relative behaviour (AI vs script, guard on/off), not real collection rates.
+
+## Not a duplicate of class work
+Not the Mihir AI cases (enquiry bot, résumé screening, Vaani voice, OAuth agent) and not a Mesa BSL / AI Lab problem statement. It's a collections + compliance agent for Indian and UAE lenders.
+
+## Free-tier stack
+Vercel Hobby · Neon Free · Gemini free tier · Bolna signup credit (real calls capped at 5/day behind a passcode) · browser Web Speech API · GitHub.
+
+**With a paid tier I would…** add two-way WhatsApp with payment webhooks, Bolna's web-call SDK and registered Indian/UAE caller IDs, a supervisor dashboard with barge-in, and live bureau data instead of a 2005 snapshot.
+
+## Run locally (no keys)
+```bash
+npm install
+npm run dev            # migrates, loads data, runs evals, starts http://localhost:3000
+npm test && npm run lint && npm run typecheck
+```
+Regenerate the data: put the UCI `.xls`/`.zip` in `data/raw/`, then `python3 -m venv .venv && .venv/bin/pip install -r pipeline/requirements.txt && npm run data:prep && npm run db:load && npm run eval`.
+
+## Keys last
+```bash
+npm run setup:keys     # Gemini → Neon → GitHub → Vercel → (optional) Bolna → smoke test
+npm run bolna:setup    # after deploy: creates the India + UAE Bolna agents pointing at your URL
+AI_MODE=live npm run eval   # adds the AI-agent arena rows
+```
+
+## Fair-collection references
+Rules are written in the spirit of RBI's guidance on recovery agents / Fair Practices Code (India) and CBUAE consumer-protection standards (UAE). Demo only – not legal advice.
+
+## Credits
+UI: [CoreUI](https://coreui.io) (MIT). Charts: Chart.js. Tour: driver.js. Diagrams: Mermaid. DB: PGlite, Neon. AI: Google Gemini. Voice: Bolna. Data: UCI Machine Learning Repository (CC BY 4.0).
+
+MIT licensed – see [LICENSE](LICENSE).

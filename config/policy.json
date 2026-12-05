@@ -1,0 +1,12 @@
+{
+  "_note": "Offer limits the agent may never exceed. Edit here; the server enforces them on every offer (check_offer tool / validateOffer).",
+  "strategies": {
+    "Gentle reminder":      { "min_first_payment_pct": 50, "max_installments": 2,  "max_discount_pct": 0,  "recovery_factor": 0.9,  "human_review": false },
+    "Payment plan":         { "min_first_payment_pct": 20, "max_installments": 6,  "max_discount_pct": 0,  "recovery_factor": 0.7,  "human_review": false },
+    "Partial settlement":   { "min_first_payment_pct": 40, "max_installments": 3,  "max_discount_pct": 25, "recovery_factor": 0.6,  "human_review": false },
+    "Hardship check":       { "min_first_payment_pct": 5,  "max_installments": 12, "max_discount_pct": 0,  "recovery_factor": 0.3,  "human_review": true }
+  },
+  "urgency_by_bucket": { "1-30 days": 1.0, "31-60 days": 1.2, "61-90 days": 1.35, "90+ days": 1.5 },
+  "fx_note": "Amounts converted from NT$ for illustration: 1 NT$ = 2.7 INR; 1 NT$ = 0.115 AED.",
+  "fx": { "INR": 2.7, "AED": 0.115 }
+}

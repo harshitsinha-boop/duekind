@@ -1,0 +1,7 @@
+metric,value,detail
+auc_gbm,0.7737,"LightGBM AUC on a 20% hold-out set (6,000 people never seen in training)"
+auc_logit,0.7417,Logistic-regression baseline AUC on the same hold-out
+auc_rule,0.7216,Simple human rule baseline: sort by months currently behind
+precision_top20,0.5575,Default rate among the 20% the model ranks riskiest (hold-out)
+base_rate,0.2212,Default rate across everyone in the hold-out
+n_test,6000.0,Hold-out size
