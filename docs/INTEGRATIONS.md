@@ -7,7 +7,7 @@ Every integration is **mock-first**. It goes `live` only when *all* of its env v
 <!-- INTEGRATIONS:START -->
 | Tool | What it does in this app | Env vars | Free tier | Docs |
 |---|---|---|---|---|
-| Slack alerts | Alerts #collections-escalations the moment a borrower reports hardship, disputes the debt or asks not to be called, and posts the daily collections brief. Only the account id, first name and reason are sent: never amounts or phone numbers. | `SLACK_WEBHOOK_URL` | Incoming webhooks are free | [docs](https://api.slack.com/messaging/webhooks) |
+| Slack alerts | Alerts #collections-escalations the moment a borrower reports hardship, disputes the debt or asks not to be called, and posts the daily collections brief. An alert carries only the account id, first name, reason, strategy and a link to the call: never amounts or phone numbers. | `SLACK_WEBHOOK_URL` | Incoming webhooks are free | [docs](https://api.slack.com/messaging/webhooks) |
 | Telegram alerts | The same escalation alerts and daily brief, to a personal Telegram chat (used instead of Slack when only Telegram is set up). | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Bots are free | [docs](https://core.telegram.org/bots/api#sendmessage) |
 | Email (Resend) | Sends the owner the daily collections brief: yesterday’s calls, promises and ₹ promised, escalations, top objections, and an AI note on what to change tomorrow. | `RESEND_API_KEY`, `RESEND_TO`, `RESEND_FROM (optional)` | 100/day, 3,000/month. Until a domain is verified, the test sender only delivers to your own Resend account email | [docs](https://resend.com/docs/api-reference/emails/send-email) |
 | WhatsApp (Cloud API) | After a promise to pay, sends the confirmation in the borrower’s own language to the owner’s test number only, never to a number in the dataset. | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TO` | Meta’s free test number can message up to 5 verified recipients | [docs](https://developers.facebook.com/docs/whatsapp/cloud-api/guides/send-messages) |
@@ -18,14 +18,14 @@ Every integration is **mock-first**. It goes `live` only when *all* of its env v
 <!-- INTEGRATIONS:END -->
 
 ## Slack (`lib/integrations/notify.ts`)
-- **Does:** `notify({title, text, level, link, fields, source})` posts a Block Kit message (header, text, fields, button).
+- **Does:** `notify({title, text, level, link, fields, source, channelLabel?, hold?})` posts a Block Kit message (header, text, fields, button). `channelLabel` is what the Outbox calls the channel when `SLACK_CHANNEL_LABEL` isn't set (the webhook itself decides the real channel). `hold: 'why'` logs the message as mocked instead of sending, which is how the daily send limit works.
 - **Get it:** https://api.slack.com/messaging/webhooks → create an app → Incoming Webhooks → add to a channel → copy the URL into `SLACK_WEBHOOK_URL`.
 - **Free tier:** incoming webhooks are free.
-- **Mock:** Outbox row `slack`, label `#ops-alerts`, status `mocked`.
+- **Mock:** Outbox row `slack`, label `#ops-alerts` (DueKind passes `#collections-escalations`), status `mocked`.
 
 ## Telegram (same `notify()`)
 - **Get it:** message `@BotFather` → `/newbot` → token. Send your bot a message, then open `https://api.telegram.org/bot<TOKEN>/getUpdates` to find `chat.id`.
-- **Env:** `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`. Slack wins if both are set.
+- **Env:** `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`. Slack wins if both are set. `fields` are sent as `Label: value` lines (Slack shows them as a grid).
 - **Free tier:** bots are free.
 
 ## Email: Resend (`email.ts`)

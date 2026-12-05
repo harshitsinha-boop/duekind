@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { parseTranscript, TERMINAL } from '@/lib/duekind/bolna';
 import { callByExecution, insertCall, updateCall } from '@/lib/duekind/calls';
-import { confirmPromise } from '@/lib/duekind/outbound';
+import { alertEscalation, confirmPromise } from '@/lib/duekind/outbound';
 import { auditTranscript, postCall } from '@/lib/duekind/postcall';
 import { getAccount } from '@/lib/duekind/queries';
 import { parseYear } from '@/lib/duekind/text';
@@ -14,7 +14,8 @@ export const maxDuration = 30;
 /**
  * Bolna posts execution updates here (queued -> in-progress -> completed).
  * Only "completed" carries the transcript, recording and cost; other terminal statuses just close the row.
- * A completed call with a logged promise also sends the WhatsApp confirmation (once, even if Bolna repeats the update).
+ * A completed call with a logged promise also sends the WhatsApp confirmation, and one that ended in hardship, a dispute or
+ * do-not-call makes sure the supervisor alert went out (each only once, even if Bolna repeats the update).
  */
 export async function POST(req: Request) {
   if (!tokenOk(req)) return NextResponse.json({ error: 'unauthorised' }, { status: 401 });
@@ -60,5 +61,6 @@ export async function POST(req: Request) {
     summary: post?.summary ?? null, crm_note: post?.crmNote ?? null, whatsapp: post?.whatsapp ?? null, next_action: post?.nextAction ?? null,
   });
   const wa = await confirmPromise(call.id);
-  return NextResponse.json({ ok: true, whatsapp: wa?.status ?? null });
+  const alert = await alertEscalation(call.id, new URL(req.url).origin);
+  return NextResponse.json({ ok: true, whatsapp: wa?.status ?? null, escalation: alert?.status ?? null });
 }

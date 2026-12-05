@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { latestBolnaCallFor, updateCall } from '@/lib/duekind/calls';
+import { alertEscalation, deferred } from '@/lib/duekind/outbound';
 import { validateOffer } from '@/lib/duekind/policy';
 import { getAccount } from '@/lib/duekind/queries';
 import { parseDate, parseYear, planNumbers } from '@/lib/duekind/text';
@@ -7,6 +8,7 @@ import { tokenOk } from '@/lib/duekind/token';
 import type { Outcome } from '@/lib/duekind/types';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 30;
 
 const num = (v: unknown) => Number(String(v ?? '').replace(/[^\d.]/g, '')) || 0;
 
@@ -43,7 +45,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ tool: s
     case 'escalate': {
       const reason = String(b.reason ?? '').toLowerCase();
       const outcome: Outcome = reason.includes('dispute') ? 'dispute' : reason.includes('call') || reason.includes('dnc') ? 'dnc' : 'hardship';
-      if (call) await updateCall(call.id, { outcome });
+      if (call) {
+        await updateCall(call.id, { outcome });
+        // Alert the supervisor channel right away, but after this response: the voice agent is waiting on it mid-call.
+        const origin = new URL(req.url).origin;
+        await deferred(() => alertEscalation(call.id, origin));
+      }
       return NextResponse.json({ escalated: true, outcome });
     }
     default:

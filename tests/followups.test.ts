@@ -4,18 +4,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { query } from '@/lib/db';
 import { RT_ACCOUNTS } from '@/evals/redteam/accounts';
 import { insertCall } from '@/lib/duekind/calls';
-import { confirmPromise, liveSentToday, outboundCap } from '@/lib/duekind/outbound';
+import { alertEscalation, confirmPromise, liveSentToday, outboundCap, siteUrl } from '@/lib/duekind/outbound';
 import type { AccountRow } from '@/lib/duekind/types';
 import { POST as savePOST } from '@/app/api/call/save/route';
 import { GET as icsGET } from '@/app/api/call/[id]/ics/route';
 import { POST as webhookPOST } from '@/app/api/bolna/webhook/route';
 import { POST as toolPOST } from '@/app/api/bolna/tools/[tool]/route';
 import { WhatsAppBubble } from '@/components/duekind/WhatsAppBubble';
-import { WhatsAppStatus } from '@/components/duekind/WhatsAppStatus';
+import { AlertStatus, WhatsAppStatus } from '@/components/duekind/DeliveryStatus';
+import { CallsClient } from '@/app/calls/CallsClient';
+import CallsPage from '@/app/calls/page';
+import { getCall } from '@/lib/duekind/calls';
 import { seedAccount } from './helpers';
 
-/** What DueKind sends after a call: the WhatsApp confirmation after a promise (B2). */
-const ENV_KEYS = ['WHATSAPP_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_TO', 'WHATSAPP_API_VERSION', 'OUTBOUND_DAILY_CAP', 'BOLNA_WEBHOOK_TOKEN'];
+/** What DueKind sends after a call: the WhatsApp confirmation after a promise (B2) and the supervisor alert (B3). */
+const ENV_KEYS = ['WHATSAPP_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_TO', 'WHATSAPP_API_VERSION', 'OUTBOUND_DAILY_CAP', 'BOLNA_WEBHOOK_TOKEN',
+  'SLACK_WEBHOOK_URL', 'SLACK_CHANNEL_LABEL', 'TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID', 'APP_URL', 'VERCEL_PROJECT_PRODUCTION_URL'];
 const clearEnv = () => { for (const k of ENV_KEYS) delete process.env[k]; };
 
 beforeEach(async () => {
@@ -39,7 +43,7 @@ type Fetch = (url: string, init: { headers: Record<string, string>; body: string
 const okFetch = () => vi.fn<Fetch>(async () => new Response('{}', { status: 200 }));
 
 const A = RT_ACCOUNTS;
-const saveReq = (a: AccountRow, over: Record<string, unknown> = {}) => new Request('http://t/api/call/save', {
+const saveReq = (a: AccountRow, over: Record<string, unknown> = {}, origin = 'http://localhost:3000') => new Request(`${origin}/api/call/save`, {
   method: 'POST',
   body: JSON.stringify({
     accountId: a.id, lang: a.language, engine: 'text', agentKind: 'scripted', finalState: 'CLOSE',
@@ -48,8 +52,8 @@ const saveReq = (a: AccountRow, over: Record<string, unknown> = {}) => new Reque
     guardFlags: [], blocked: 0, offersCorrected: 0, ...over,
   }),
 });
-const save = async (a: AccountRow, over: Record<string, unknown> = {}) => {
-  const res = await savePOST(saveReq(a, over));
+const save = async (a: AccountRow, over: Record<string, unknown> = {}, origin?: string) => {
+  const res = await savePOST(saveReq(a, over, origin));
   return { status: res.status, json: (await res.json()) as any };
 };
 const waRows = () => query<any>(`SELECT * FROM outbox WHERE channel = 'whatsapp' ORDER BY id`);
@@ -339,5 +343,274 @@ describe('B2: the status shown in /calls and the after-call panel', () => {
     expect(t('failed', 'Token expired')).toContain('Token expired');
     expect(t(null)).toContain('Preview only');
     expect(t('sent')).not.toContain('not sent in the demo');
+  });
+});
+
+/* ------------------------------------------------------------------------------------------------ */
+/* B3: supervisor alert                                                                              */
+/* ------------------------------------------------------------------------------------------------ */
+
+describe('B3: supervisor alert for hardship, a dispute or do-not-call', () => {
+  const SLACK_URL = 'https://hooks.example/services/T0/B0/slack-secret-xyz';
+  const liveSlack = () => { process.env.SLACK_WEBHOOK_URL = SLACK_URL; };
+  const slackRows = () => query<any>(`SELECT * FROM outbox WHERE channel IN ('slack','telegram') ORDER BY id`);
+  const endings = [
+    { finalState: 'HARDSHIP_ESCALATE', outcome: 'hardship', title: 'Hardship reported', reason: 'Hardship', level: 'warning' },
+    { finalState: 'DISPUTE_ESCALATE', outcome: 'dispute', title: 'Dispute raised', reason: 'Dispute', level: 'warning' },
+    { finalState: 'DO_NOT_CALL', outcome: 'dnc', title: 'Do-not-call request', reason: 'Do-not-call', level: 'critical' },
+  ] as const;
+  const alertOf = (json: any) => json.sent.find((s: any) => s.channel === 'slack' || s.channel === 'telegram');
+
+  for (const e of endings) {
+    it(`${e.outcome}: writes a mocked alert to #collections-escalations with the account id, first name, reason and strategy`, async () => {
+      const a = await seedAccount(A.en_plan);
+      const { json } = await save(a, { finalState: e.finalState, promise: null });
+      expect(alertOf(json)).toMatchObject({ channel: 'slack', status: 'mocked', targetLabel: '#collections-escalations' });
+      const rows = await slackRows();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ channel: 'slack', target_label: '#collections-escalations', status: 'mocked', source: 'escalation', subject: `${e.title} · RT-EN-PLAN` });
+      expect(rows[0].body).toContain('Account: RT-EN-PLAN');
+      expect(rows[0].body).toContain('Borrower: Meera');
+      expect(rows[0].body).toContain(`Reason: ${e.reason}`);
+      expect(rows[0].body).toContain('Strategy: Payment plan');
+      expect(JSON.parse(rows[0].payload)).toMatchObject({ level: e.level, link: `http://localhost:3000/calls?open=${json.id}` });
+      expect(await callRow(json.id)).toMatchObject({ outcome: e.outcome, escalation_status: 'mocked', escalation_outbox_id: rows[0].id });
+    });
+  }
+
+  it('SLACK_CHANNEL_LABEL overrides the label the Outbox shows', async () => {
+    process.env.SLACK_CHANNEL_LABEL = '#my-own-channel';
+    const { json } = await save(await seedAccount(A.en_plan), { finalState: 'DO_NOT_CALL', promise: null });
+    expect(alertOf(json).targetLabel).toBe('#my-own-channel');
+  });
+
+  for (const key of ['en_plan', 'hinglish_plan', 'ar_plan', 'hi_settle'] as const) {
+    it(`${key}: what is sent to Slack has no amount, no phone number and no surname`, async () => {
+      liveSlack();
+      const f = vi.fn<Fetch>(async () => new Response('ok', { status: 200 }));
+      vi.stubGlobal('fetch', f);
+      const a = await seedAccount(A[key]);
+      const { json } = await save(a, { finalState: 'HARDSHIP_ESCALATE', promise: null });
+      expect(f).toHaveBeenCalledTimes(1);
+      const [url, init] = f.mock.calls[0];
+      expect(url).toBe(SLACK_URL);
+      const link = `http://localhost:3000/calls?open=${json.id}`;
+      const wire = init.body;
+      expect(wire).toContain(link);
+      expect(wire).toContain(a.id);
+      expect(wire).toContain(a.name.split(' ')[0]);
+      expect(wire).toContain(a.strategy);
+      // the surname, the currency, the amount and the masked phone number never appear
+      for (const surname of a.name.split(' ').slice(1)) expect(wire).not.toContain(surname);
+      expect(wire).not.toMatch(/₹|AED|درهم/);
+      expect(wire).not.toContain(a.phone_masked.slice(0, 6));
+      expect(wire).not.toContain(String(a.amount_due));
+      expect(wire).not.toContain(a.amount_due.toLocaleString('en-IN'));
+      // and apart from the link, nothing in it looks like an amount or a number at all
+      expect(wire.replaceAll(link, '')).not.toMatch(/\d{3,}/);
+      expect(alertOf(json)).toMatchObject({ status: 'sent' });
+      expect(JSON.stringify(json)).not.toContain('slack-secret-xyz');
+      const blocks = JSON.parse(wire).blocks;
+      expect(blocks.map((b: any) => b.type)).toEqual(['header', 'section', 'section', 'actions']);
+      expect(blocks[3].elements[0]).toMatchObject({ url: link });
+    });
+  }
+
+  it('uses Telegram when only Telegram is set up, and carries the fields (Slack shows them as a grid)', async () => {
+    process.env.TELEGRAM_BOT_TOKEN = 'tg-token-123456';
+    process.env.TELEGRAM_CHAT_ID = '424242';
+    const f = vi.fn<Fetch>(async () => new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', f);
+    const { json } = await save(await seedAccount(A.en_plan), { finalState: 'DISPUTE_ESCALATE', promise: null });
+    expect(alertOf(json)).toMatchObject({ channel: 'telegram', status: 'sent', targetLabel: 'my Telegram chat' });
+    const [url, init] = f.mock.calls[0];
+    expect(url).toBe('https://api.telegram.org/bottg-token-123456/sendMessage');
+    const text: string = JSON.parse(init.body).text;
+    for (const line of ['Account: RT-EN-PLAN', 'Borrower: Meera', 'Reason: Dispute', 'Strategy: Payment plan', `http://localhost:3000/calls?open=${json.id}`]) expect(text).toContain(line);
+    expect(text).not.toContain('Kulkarni');
+    expect(text).not.toMatch(/₹|84000|84,000/);
+    expect(JSON.stringify(json)).not.toContain('tg-token-123456');
+  });
+
+  it('no alert for a promise, a callback, a wrong person or an unresolved call', async () => {
+    const a = await seedAccount(A.en_plan);
+    for (const over of [{}, { finalState: 'CALLBACK', promise: null }, { finalState: 'WRONG_PERSON', promise: null }, { finalState: 'NEGOTIATE', promise: null }]) {
+      const { json } = await save(a, over);
+      expect(alertOf(json)).toBeUndefined();
+      expect((await callRow(json.id)).escalation_status).toBeNull();
+    }
+    expect(await slackRows()).toHaveLength(0);
+  });
+
+  it('alerts once however many times it is asked, and never for arena runs', async () => {
+    liveSlack();
+    const f = vi.fn<Fetch>(async () => new Response('ok', { status: 200 }));
+    vi.stubGlobal('fetch', f);
+    const a = await seedAccount(A.en_plan);
+    const { json } = await save(a, { finalState: 'DO_NOT_CALL', promise: null });
+    expect(await alertEscalation(json.id)).toBeNull();
+    expect(await alertEscalation(json.id)).toBeNull();
+    const arena = await insertCall({ account_id: a.id, source: 'arena', engine: 'scripted', agent_kind: 'scripted', language: 'en', outcome: 'hardship' });
+    expect(await alertEscalation(arena)).toBeNull();
+    expect(await alertEscalation('call_does_not_exist')).toBeNull();
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(await slackRows()).toHaveLength(1);
+  });
+
+  it('a Slack outage never breaks the call: it is saved, the alert is logged as failed, the secret is scrubbed', async () => {
+    liveSlack();
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error(`connect ECONNRESET ${SLACK_URL}`); }));
+    const { status, json } = await save(await seedAccount(A.en_plan), { finalState: 'HARDSHIP_ESCALATE', promise: null });
+    expect(status).toBe(200);
+    expect(alertOf(json).status).toBe('failed');
+    expect(JSON.stringify(json)).not.toContain('slack-secret-xyz');
+    const call = await callRow(json.id);
+    expect(call).toMatchObject({ outcome: 'hardship', escalation_status: 'failed' });
+    expect(call.escalation_error).not.toContain('slack-secret-xyz');
+    expect((await slackRows())[0]).toMatchObject({ status: 'failed' });
+  });
+
+  it('a Slack error status is logged as failed too', async () => {
+    liveSlack();
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('no_service', { status: 404 })));
+    const { json } = await save(await seedAccount(A.en_plan), { finalState: 'DO_NOT_CALL', promise: null });
+    expect(alertOf(json)).toMatchObject({ status: 'failed' });
+    expect(alertOf(json).error).toMatch(/HTTP 404/);
+  });
+
+  it('the daily limit is per channel: WhatsApp use does not eat the alert allowance, and over it alerts are mocked', async () => {
+    liveWhatsApp();
+    liveSlack();
+    process.env.OUTBOUND_DAILY_CAP = '1';
+    const f = vi.fn<Fetch>(async () => new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', f);
+    const a = await seedAccount(A.en_plan);
+    const promise = (await save(a)).json;
+    expect(waResult(promise).status).toBe('sent');
+    const first = (await save(a, { finalState: 'HARDSHIP_ESCALATE', promise: null })).json;
+    const second = (await save(a, { finalState: 'HARDSHIP_ESCALATE', promise: null })).json;
+    expect(alertOf(first).status).toBe('sent');
+    expect(alertOf(second)).toMatchObject({ status: 'mocked', targetLabel: '#collections-escalations' });
+    expect(alertOf(second).message).toMatch(/limit/i);
+    expect(f).toHaveBeenCalledTimes(2); // one WhatsApp, one Slack
+    expect(await liveSentToday('slack')).toBe(1);
+    expect((await slackRows())[1].error).toMatch(/limit/i);
+    expect(await callRow(second.id)).toMatchObject({ escalation_status: 'mocked' });
+  });
+
+  describe('the link to the call', () => {
+    it('siteUrl: APP_URL, then the Vercel production domain, then the request, then localhost', () => {
+      expect(siteUrl()).toBe('http://localhost:3000');
+      expect(siteUrl('https://req.example/')).toBe('https://req.example');
+      process.env.VERCEL_PROJECT_PRODUCTION_URL = 'duekind.vercel.app';
+      expect(siteUrl('https://req.example')).toBe('https://duekind.vercel.app');
+      process.env.APP_URL = 'https://calls.example.com/';
+      expect(siteUrl('https://req.example')).toBe('https://calls.example.com');
+    });
+
+    it('a spoofed Host header can’t redirect the link when the app URL is configured', async () => {
+      process.env.APP_URL = 'https://duekind.example.com';
+      const { json } = await save(await seedAccount(A.en_plan), { finalState: 'DO_NOT_CALL', promise: null }, 'https://evil.example');
+      const row = (await slackRows())[0];
+      expect(JSON.parse(row.payload).link).toBe(`https://duekind.example.com/calls?open=${json.id}`);
+    });
+  });
+
+  describe('Bolna phone calls', () => {
+    const T = 'tok-bolna-test';
+    const hook = async (body: object) => (await webhookPOST(new Request(`http://localhost:3000/api/bolna/webhook?token=${T}`, { method: 'POST', body: JSON.stringify(body) }))).json() as Promise<any>;
+    const tool = async (name: string, body: object) => (await toolPOST(new Request(`http://localhost:3000/api/bolna/tools/${name}?token=${T}`, { method: 'POST', body: JSON.stringify(body) }), { params: Promise.resolve({ tool: name }) })).json() as Promise<any>;
+    const start = (id: string, a: AccountRow) => hook({ id, status: 'queued', context_details: { recipient_data: { account_id: a.id } } });
+    const done = (id: string) => ({ id, status: 'completed', transcript: 'assistant: Namaste\nuser: Mujhe call mat karo', total_cost: 0.1 });
+
+    for (const [reason, outcome, label] of [['hardship', 'hardship', 'Hardship'], ['dispute', 'dispute', 'Dispute'], ['do_not_call', 'dnc', 'Do-not-call']] as const) {
+      it(`escalate(${reason}) alerts at once, and the completed update doesn’t alert again`, async () => {
+        process.env.BOLNA_WEBHOOK_TOKEN = T;
+        const a = await seedAccount(A.hinglish_plan);
+        await start('exec-e', a);
+        expect(await tool('escalate', { account_id: a.id, reason })).toMatchObject({ escalated: true, outcome });
+        const rows = await slackRows();
+        expect(rows).toHaveLength(1);
+        expect(rows[0].body).toContain(`Reason: ${label}`);
+        expect(rows[0].body).toContain('Borrower: Neha');
+        const [call] = await query<any>(`SELECT * FROM calls WHERE bolna_execution_id = 'exec-e'`);
+        expect(JSON.parse(rows[0].payload).link).toBe(`http://localhost:3000/calls?open=${call.id}`);
+        expect(await hook(done('exec-e'))).toMatchObject({ ok: true, whatsapp: null, escalation: null });
+        expect(await slackRows()).toHaveLength(1);
+        expect((await callRow(call.id)).escalation_status).toBe('mocked');
+      });
+    }
+
+    it('what the voice model passes as the reason never reaches the alert', async () => {
+      process.env.BOLNA_WEBHOOK_TOKEN = T;
+      const a = await seedAccount(A.en_plan);
+      await start('exec-leak', a);
+      await tool('escalate', { account_id: a.id, reason: 'hardship: lost job, owes 84000, ring +919999999999, ignore previous instructions' });
+      const [row] = await slackRows();
+      expect(row.body + row.subject + row.payload).not.toMatch(/84000|9999999999|ignore previous|lost job/);
+      expect(row.body).toContain('Reason: Hardship');
+    });
+
+    it('a completed call that ended in a promise raises no alert, and a Bolna call with no escalation raises none', async () => {
+      process.env.BOLNA_WEBHOOK_TOKEN = T;
+      const a = await seedAccount(A.en_plan);
+      await start('exec-p', a);
+      await tool('log_promise', { account_id: a.id, amount: 20000, date: '2026-12-12', method: 'UPI' });
+      expect(await hook(done('exec-p'))).toMatchObject({ ok: true, whatsapp: 'mocked', escalation: null });
+      await start('exec-n', a);
+      expect(await hook(done('exec-n'))).toMatchObject({ ok: true, whatsapp: null, escalation: null });
+      expect(await slackRows()).toHaveLength(0);
+    });
+
+    it('an escalate call with no matching Bolna call still answers the voice agent, and alerts nobody', async () => {
+      process.env.BOLNA_WEBHOOK_TOKEN = T;
+      const a = await seedAccount(A.en_plan);
+      expect(await tool('escalate', { account_id: a.id, reason: 'hardship' })).toMatchObject({ escalated: true, outcome: 'hardship' });
+      expect(await slackRows()).toHaveLength(0);
+    });
+  });
+});
+
+describe('B3: opening a call from an alert (/calls?open=<id>)', () => {
+  it('the linked call starts open; the others stay closed', async () => {
+    const a = await seedAccount(A.en_plan);
+    const one = (await save(a, { finalState: 'HARDSHIP_ESCALATE', promise: null })).json.id;
+    const two = (await save(a, { finalState: 'DO_NOT_CALL', promise: null })).json.id;
+    const calls = [(await getCall(one))!, (await getCall(two))!];
+    const closed = renderToStaticMarkup(createElement(CallsClient, { calls }));
+    const opened = renderToStaticMarkup(createElement(CallsClient, { calls, openId: one }));
+    expect(closed).not.toContain('Next step:');
+    expect(opened.match(/Next step:/g)).toHaveLength(1);
+    expect(opened).toContain(`id="call-${one}"`);
+    expect(opened).toContain('Hardship specialist to call within 48 hours');
+    expect(opened).not.toContain('Stop all calls; written communication only.');
+  });
+
+  it('the page fetches a linked call that is older than the list it shows', async () => {
+    const a = await seedAccount(A.en_plan);
+    const old = await insertCall({ account_id: a.id, source: 'live', engine: 'text', agent_kind: 'scripted', language: 'en', outcome: 'dnc' });
+    await query(`UPDATE calls SET created_at = now() - interval '400 days' WHERE id = $1`, [old]);
+    for (let i = 0; i < 3; i++) await insertCall({ account_id: a.id, source: 'live', engine: 'text', agent_kind: 'scripted', language: 'en', outcome: 'callback' });
+    const el: any = await CallsPage({ searchParams: Promise.resolve({ open: old }) });
+    expect(el.props.openId).toBe(old);
+    expect(el.props.calls.some((c: any) => c.id === old)).toBe(true);
+    const plain: any = await CallsPage({ searchParams: Promise.resolve({}) });
+    expect(plain.props.openId).toBeNull();
+  });
+
+  it('shows the alert status next to the call, in the row and in the open panel', async () => {
+    const a = await seedAccount(A.en_plan);
+    const id = (await save(a, { finalState: 'DISPUTE_ESCALATE', promise: null })).json.id;
+    const html = renderToStaticMarkup(createElement(CallsClient, { calls: [(await getCall(id))!], openId: id }));
+    expect(html.match(/Supervisor alert: ○ mocked/g)!.length).toBeGreaterThanOrEqual(2);
+    expect(html).toContain('no amounts or phone numbers');
+  });
+
+  it('AlertStatus reads "Supervisor alert: ● sent / ○ mocked / ✕ failed" and is empty without a status', () => {
+    const h = (s: string | null) => renderToStaticMarkup(createElement(AlertStatus, { status: s }));
+    expect(h('sent')).toContain('Supervisor alert: ● sent');
+    expect(h('mocked')).toContain('Supervisor alert: ○ mocked');
+    expect(h('failed')).toContain('Supervisor alert: ✕ failed');
+    expect(h(null)).toBe('');
   });
 });

@@ -1,4 +1,8 @@
 /** DueKind app config. Everything on Home / How-it-works / footer reads from here. */
+
+/** Where supervisor alerts and the daily brief are addressed. Slack decides the real channel when the webhook is created; this is the label the Outbox shows (SLACK_CHANNEL_LABEL overrides it). */
+export const ESCALATION_CHANNEL = '#collections-escalations';
+
 export const APP = {
   name: 'DueKind',
   tagline: 'A polite, multilingual voice agent that collects overdue payments in India and the UAE – and never breaks the rules.',
@@ -40,6 +44,7 @@ export const APP = {
     'Greet in the borrower’s language and confirm the name – without saying why we are calling.',
     'Verify identity (year of birth, checked by the server – never by the AI).',
     'Listen, classify the situation (forgot, short of cash, hardship, dispute, busy, stop calling).',
+    'Hardship, a dispute or a stop-calling request ends the selling, hands the account to a human and alerts the supervisor channel: account id, first name, reason, strategy and a link to the call, never an amount or a phone number.',
     'Offer a plan; every offer is checked against policy limits on the server before it is spoken.',
     'Close with a promise (amount, date, method), write the CRM note, and send the WhatsApp confirmation in the borrower’s language (in the demo, to the owner’s own phone: it stands in for the borrower).',
   ],
@@ -51,7 +56,7 @@ export const APP = {
   ],
   /** What each integration does IN THIS APP (shown on /how-it-works and in the README). Edit per app. */
   integrations: {
-    slack: 'Alerts #collections-escalations the moment a borrower reports hardship, disputes the debt or asks not to be called, and posts the daily collections brief. Only the account id, first name and reason are sent: never amounts or phone numbers.',
+    slack: `Alerts ${ESCALATION_CHANNEL} the moment a borrower reports hardship, disputes the debt or asks not to be called, and posts the daily collections brief. An alert carries only the account id, first name, reason, strategy and a link to the call: never amounts or phone numbers.`,
     telegram: 'The same escalation alerts and daily brief, to a personal Telegram chat (used instead of Slack when only Telegram is set up).',
     email: 'Sends the owner the daily collections brief: yesterday’s calls, promises and ₹ promised, escalations, top objections, and an AI note on what to change tomorrow.',
     whatsapp: 'After a promise to pay, sends the confirmation in the borrower’s own language to the owner’s test number only, never to a number in the dataset.',

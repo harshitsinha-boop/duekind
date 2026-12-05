@@ -1,5 +1,5 @@
 import { waLink } from '@/lib/integrations/walink';
-import { WhatsAppStatus } from './WhatsAppStatus';
+import { WhatsAppStatus } from './DeliveryStatus';
 
 const NOTE: Record<string, string> = {
   sent: 'Delivered to the demo owner’s own WhatsApp, which stands in for the borrower. DueKind never messages a number from the dataset.',

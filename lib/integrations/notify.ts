@@ -10,6 +10,10 @@ export interface NotifyInput {
   link?: { label: string; url: string };
   fields?: { label: string; value: string }[];
   source: string;
+  /** What the Outbox calls the Slack channel when SLACK_CHANNEL_LABEL isn't set (the webhook itself decides the real channel). */
+  channelLabel?: string;
+  /** Log as mocked with this reason instead of sending, even when a channel is live (for example a daily send limit). */
+  hold?: string;
 }
 
 const EMOJI = { info: 'ℹ️', success: '✅', warning: '⚠️', critical: '🚨' } as const;
@@ -29,7 +33,12 @@ export function slackBlocks(n: NotifyInput) {
 export async function notify(n: NotifyInput): Promise<SendResult> {
   const body = n.fields?.length ? `${n.text}\n${n.fields.map((f) => `${f.label}: ${f.value}`).join(' · ')}` : n.text;
   const base = { subject: n.title, body, payload: { level: n.level ?? 'info', link: n.link?.url }, source: n.source };
-  const label = process.env.SLACK_CHANNEL_LABEL?.trim() || '#ops-alerts';
+  const label = process.env.SLACK_CHANNEL_LABEL?.trim() || n.channelLabel || '#ops-alerts';
+
+  if (n.hold) {
+    const viaTelegram = !slackLive() && telegramLive();
+    return await logOutbox({ ...base, channel: viaTelegram ? 'telegram' : 'slack', targetLabel: viaTelegram ? 'my Telegram chat' : label, status: 'mocked', error: n.hold });
+  }
 
   if (slackLive()) {
     try {
@@ -42,7 +51,9 @@ export async function notify(n: NotifyInput): Promise<SendResult> {
   }
   if (telegramLive()) {
     try {
-      const text = `<b>${EMOJI[n.level ?? 'info']} ${esc(n.title)}</b>\n${esc(n.text)}${n.link ? `\n<a href="${esc(n.link.url)}">${esc(n.link.label)}</a>` : ''}`;
+      // Slack shows fields as a grid; Telegram has no such block, so they go in as lines (they used to be dropped).
+      const fields = n.fields?.length ? `\n${n.fields.map((f) => `${esc(f.label)}: ${esc(f.value)}`).join('\n')}` : '';
+      const text = `<b>${EMOJI[n.level ?? 'info']} ${esc(n.title)}</b>\n${esc(n.text)}${fields}${n.link ? `\n<a href="${esc(n.link.url)}">${esc(n.link.label)}</a>` : ''}`;
       const r = await timedFetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },

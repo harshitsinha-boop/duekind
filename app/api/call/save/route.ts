@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { outcomeOf } from '@/lib/duekind/agent';
 import { insertCall } from '@/lib/duekind/calls';
-import { confirmPromise } from '@/lib/duekind/outbound';
+import { alertEscalation, confirmPromise } from '@/lib/duekind/outbound';
 import { auditTranscript, postCall } from '@/lib/duekind/postcall';
 import { getAccount } from '@/lib/duekind/queries';
 import { LENDER, STATES } from '@/lib/duekind/types';
@@ -29,7 +29,8 @@ const body = z.object({
 
 /**
  * Ends a browser/text call: independent audit, CRM note, WhatsApp text, saved to the calls gallery.
- * After a promise the confirmation goes to the owner's WhatsApp (or the Outbox in mock mode); `sent` reports what happened.
+ * After a promise the confirmation goes to the owner's WhatsApp; after hardship, a dispute or a stop-calling request an alert
+ * goes to the supervisor channel. In mock mode both are written to the Outbox. `sent` reports what happened, for the toast.
  */
 export async function POST(req: Request) {
   const parsed = body.safeParse(await req.json().catch(() => ({})));
@@ -51,5 +52,7 @@ export async function POST(req: Request) {
   const sent: SendResult[] = [];
   const wa = await confirmPromise(id);
   if (wa) sent.push(wa);
+  const alert = await alertEscalation(id, new URL(req.url).origin);
+  if (alert) sent.push(alert);
   return NextResponse.json({ id, post, audit, sent });
 }

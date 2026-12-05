@@ -11,6 +11,7 @@ import { money, planNumbers } from '@/lib/duekind/text';
 import { EXIT_LABEL, STEPPER, type AccountRow, type Lang, type Offer, type Promise_, type State, type Turn } from '@/lib/duekind/types';
 import type { SendResult } from '@/lib/integrations/types';
 import { ComplianceChecklist } from './ComplianceChecklist';
+import { AlertStatus } from './DeliveryStatus';
 import { WhatsAppBubble } from './WhatsAppBubble';
 
 type Mode = 'text' | 'voice' | 'phone';
@@ -260,6 +261,10 @@ export function CallConsole({ account, liveConfig, compact = false }: { account:
                       <div className="mb-2"><CBadge color={post.post.outcome === 'promise' ? 'success' : post.post.outcome === 'no_resolution' ? 'secondary' : 'info'} className="fs-6">{post.post.outcomeLabel}</CBadge></div>
                       <p className="mb-1"><b>Summary:</b> {post.post.summary}</p>
                       <p className="mb-1"><b>Next step:</b> {post.post.nextAction}</p>
+                      {(() => {
+                        const alert = post.sent?.find((s) => s.channel === 'slack' || s.channel === 'telegram');
+                        return alert ? <p className="mb-1 small"><AlertStatus status={alert.status} error={alert.error} /> <span className="text-body-secondary">to {alert.targetLabel}: account id, first name, reason and strategy only, no amounts or phone numbers</span></p> : null;
+                      })()}
                       <details className="small"><summary>CRM note (auto-written)</summary><pre className="crm-note">{post.post.crmNote}</pre></details>
                       <ComplianceChecklist flags={flags} violations={post.audit.violations} />
                     </CCol>

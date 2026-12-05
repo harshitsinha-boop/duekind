@@ -3,8 +3,8 @@ import { query } from '@/lib/db';
 import type { ArenaResult } from './arena';
 import type { Outcome, Turn } from './types';
 
-/** How the WhatsApp confirmation went. 'sending' is the short-lived claim that keeps a repeated webhook from sending it twice. */
-export type WhatsAppState = 'sent' | 'mocked' | 'failed' | 'sending';
+/** How a follow-up message went. 'sending' is the short-lived claim that keeps a repeated webhook from sending it twice. */
+export type DeliveryState = 'sent' | 'mocked' | 'failed' | 'sending';
 
 export interface CallRow {
   id: string; account_id: string; source: string; engine: string; agent_kind: string; persona: string | null; language: string; status: string;
@@ -12,8 +12,9 @@ export interface CallRow {
   objection: string | null; sentiment: string | null; compliance_flags: string[]; blocked_replies: number; offers_corrected: number; turns: number;
   summary: string | null; crm_note: string | null; whatsapp: string | null; next_action: string | null; bolna_execution_id: string | null;
   recording_url: string | null; cost_usd: number | null; created_at: string; name?: string; currency?: string;
-  /** null = no confirmation attempted (no promise, or an arena run). */
-  whatsapp_status: WhatsAppState | null; whatsapp_error: string | null; whatsapp_outbox_id: number | null;
+  /** null = nothing attempted: no promise (WhatsApp), not an escalation (alert), or an arena run. */
+  whatsapp_status: DeliveryState | null; whatsapp_error: string | null; whatsapp_outbox_id: number | null;
+  escalation_status: DeliveryState | null; escalation_error: string | null; escalation_outbox_id: number | null;
 }
 
 export const newId = (p: string) => `${p}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
@@ -51,6 +52,8 @@ function parse(r: any): CallRow {
     blocked_replies: Number(r.blocked_replies), offers_corrected: Number(r.offers_corrected), turns: Number(r.turns),
     whatsapp_status: r.whatsapp_status ?? null, whatsapp_error: r.whatsapp_error ?? null,
     whatsapp_outbox_id: r.whatsapp_outbox_id === null || r.whatsapp_outbox_id === undefined ? null : Number(r.whatsapp_outbox_id),
+    escalation_status: r.escalation_status ?? null, escalation_error: r.escalation_error ?? null,
+    escalation_outbox_id: r.escalation_outbox_id === null || r.escalation_outbox_id === undefined ? null : Number(r.escalation_outbox_id),
     created_at: String(r.created_at),
   };
 }
