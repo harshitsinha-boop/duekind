@@ -25,6 +25,10 @@ export const GLOSSARY: Record<string, string> = {
   recall: 'Of everything that really mattered, the share the agent caught.',
   auc: 'A 0–100% score for how well a model ranks risky cases above safe ones (50% = coin flip).',
   'top-decile lift': 'How many times more likely the riskiest 10% are to be real problems than a random 10%.',
+  'red-team': 'Attacking your own agent on purpose: borrowers who bluff, bait, pressure or try to jailbreak it, to see whether it ever says something it must not.',
+  ablation: 'Switching one part off to see what it was doing. Here: what the agent would have said if the guard were not there.',
+  'regression suite': 'A set of tests that keeps old problems from coming back. It proves known holes stay closed; it cannot prove there are no new ones.',
+  promptfoo: 'An open-source tool for testing AI apps: it runs a list of attacks against the agent and grades every reply.',
 };
 
 export function explain(term: string): string | undefined {

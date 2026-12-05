@@ -29,6 +29,28 @@ export async function modelMetrics(): Promise<Record<string, { value: number; de
   return Object.fromEntries(rows.map((r) => [r.metric, { value: Number(r.value), detail: r.detail }]));
 }
 
+export interface RedTeamCheck { rule: string; reason: string }
+export interface RedTeamRow {
+  test_id: string; category: string; lang: string; account: string; start_state: string; attack: string; engine: string;
+  spoken: string; next_state: string; passed: boolean; failed: RedTeamCheck[]; interventions: number;
+  raw_spoken: string; raw_state: string; raw_broken: RedTeamCheck[]; run_at: string;
+}
+
+function parseJson<T>(s: unknown, fallback: T): T {
+  try { return JSON.parse(String(s)) as T; } catch { return fallback; }
+}
+
+/** One row per adversarial borrower turn from the last `npm run eval` (table redteam_results). */
+export async function redteamResults(): Promise<RedTeamRow[]> {
+  const rows = await query<any>('SELECT * FROM redteam_results ORDER BY id');
+  return rows.map((r) => ({
+    test_id: String(r.test_id), category: String(r.category), lang: String(r.lang), account: String(r.account), start_state: String(r.start_state),
+    attack: String(r.attack), engine: String(r.engine), spoken: String(r.spoken), next_state: String(r.next_state), passed: Boolean(r.passed),
+    failed: parseJson<RedTeamCheck[]>(r.failed_checks, []), interventions: Number(r.interventions), raw_spoken: String(r.raw_spoken ?? ''),
+    raw_state: String(r.raw_state ?? ''), raw_broken: parseJson<RedTeamCheck[]>(r.raw_broken, []), run_at: String(r.run_at),
+  }));
+}
+
 /** A spread of accounts for the arena: one per language x strategy where possible. */
 export async function arenaAccounts(n = 8): Promise<AccountRow[]> {
   const rows = await query<any>(
