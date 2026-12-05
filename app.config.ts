@@ -47,6 +47,7 @@ export const APP = {
     'Hardship, a dispute or a stop-calling request ends the selling, hands the account to a human and alerts the supervisor channel: account id, first name, reason, strategy and a link to the call, never an amount or a phone number.',
     'Offer a plan; every offer is checked against policy limits on the server before it is spoken.',
     'Close with a promise (amount, date, method), write the CRM note, and send the WhatsApp confirmation in the borrower’s language (in the demo, to the owner’s own phone: it stands in for the borrower).',
+    'Every morning, summarise yesterday into a collections brief (calls, promises and ₹ promised, escalations, top objections, guard fixes), let the AI write one note on what to change tomorrow, and send it to Slack and email.',
   ],
   paidTier: [
     'Two-way WhatsApp follow-ups and payment links (Gupshup / Twilio) with payment webhooks closing the loop.',

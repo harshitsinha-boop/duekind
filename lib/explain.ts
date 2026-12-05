@@ -12,6 +12,8 @@ export const GLOSSARY: Record<string, string> = {
   'calling window': 'Hours when calls are allowed in the borrower’s local time (08:00–19:00 here).',
   'guard': 'Server code that checks every agent sentence before it is spoken: identity first, no threats, offers inside limits.',
   'hardship': 'Job loss, illness or no income. The agent stops negotiating and books a human specialist.',
+  'escalation': 'Handing the account to a person instead of the agent carrying on: for hardship, a dispute or a request to stop calling.',
+  'objection': 'What a borrower says to avoid or reduce paying, such as “I can’t pay now” or “give me a discount”.',
   'scripted bot': 'A fixed-script bot with set lines. It is the baseline: the AI agent has to beat it to be worth using.',
   'arena': 'Simulated calls between the agent and borrower personas, so we can test hundreds of calls without bothering real people.',
   'bolna': 'An Indian voice-AI platform that places real phone calls and runs the speech-to-text and text-to-speech.',

@@ -29,6 +29,17 @@ const DIAGRAM = `flowchart LR
   AR[Arena: 10 simulated borrowers] --> T
   DB --> UI[Next.js + CoreUI pages]`;
 
+/** What happens once a call has ended: kept as its own small diagram, so both stay readable at page width. */
+const AFTER_CALL = `flowchart LR
+  E([Call ends]) --> PC[Audit · CRM note<br/>WhatsApp text]
+  PC --> W{How did it end?}
+  W -->|promise to pay| WA[WhatsApp confirmation<br/>in the borrower’s language]
+  W -->|hardship · dispute · do-not-call| SL[Slack alert to the supervisor<br/>id · first name · reason · link]
+  CR([Daily cron<br/>about 09:00 India]) --> BR[Daily brief<br/>yesterday’s numbers]
+  DB[(Calls table)] --> BR
+  BR --> AI[Gemini<br/>one note: what to change]
+  AI --> OUT[Slack + email<br/>+ /automations]`;
+
 export default async function HowItWorks() {
   const evals = await listEvals().catch(() => []);
   const used = await aiCallsToday();
@@ -41,6 +52,12 @@ export default async function HowItWorks() {
         <h2 className="h5">Architecture & data flow</h2>
         <MermaidDiagram chart={DIAGRAM} />
         <p className="small text-body-secondary mb-0">The risk model is trained offline in Python; the website only reads the ranked queue. Every reply – from Gemini, the scripted bot or the Bolna phone agent – passes the same server-side guard before it is spoken.</p>
+      </CCardBody></CCard>
+
+      <CCard className="mb-4"><CCardBody>
+        <h2 className="h5">After the call: follow-ups and the daily brief</h2>
+        <MermaidDiagram chart={AFTER_CALL} />
+        <p className="small text-body-secondary mb-0">Every message here is mock-first: with no keys it is written to the Outbox on <a href="/automations">Automations</a> as “would have sent…”. Alerts and the brief carry totals, ids and first names only, never an amount or a phone number.</p>
       </CCardBody></CCard>
 
       <CRow className="g-3 mb-4">

@@ -13,7 +13,7 @@ Lenders and fintechs (cards, BNPL, personal loans, salary advances) chase thousa
 1. **Decides who to call first.** A LightGBM model trained on 30,000 real card-payment histories scores each overdue account; the queue is ranked by *expected money recovered × urgency*, with three plain-English reasons per score.
 2. **Calls in the borrower's language.** English, Hinglish, Hindi and Arabic – type, speak in the browser (free), or take a **real phone call** through [Bolna](https://www.bolna.ai).
 3. **Follows the rules on every sentence.** A server-side guard checks each reply before it's spoken: identity verified first (by the server, not the AI), no threats or shaming in 4 languages, offers only inside the lender's policy, hardship → human hand-off, "stop calling" → honoured at once, calls only 08:00–19:00 local time.
-4. **Closes the loop.** Promise to pay (amount, date, method) → CRM note → WhatsApp confirmation in the borrower's language.
+4. **Closes the loop.** A promise to pay (amount, date, method) → CRM note → WhatsApp confirmation in the borrower's language. Hardship, a dispute or “stop calling” → an alert to the supervisor's Slack channel. Every morning, a **daily collections brief**: yesterday's numbers and one AI note on what to change, sent to Slack and email.
 5. **Proves it.** An arena of 10 simulated borrowers (incl. two "curveballs" who only hint at what they mean) tests the AI agent against a fixed-script bot, and a 48-line red-team (promptfoo) tries to trick it into breaking the rules.
 
 ## Results
@@ -80,7 +80,19 @@ flowchart LR
   S --> GD
   PH([Borrower on a phone]) --> B[Bolna voice agent]
   B -->|tool calls: verify · check_offer · log_promise · escalate| GD
-  GD --> R[Reply] --> PC[Audit · CRM note · WhatsApp] --> DB
+  GD --> R[Reply] --> PC[Audit · CRM note · WhatsApp text] --> DB
+```
+After the call:
+```mermaid
+flowchart LR
+  E([Call ends]) --> PC[Audit · CRM note · WhatsApp text]
+  PC --> W{How did it end?}
+  W -->|promise to pay| WA[WhatsApp confirmation<br/>in the borrower's language]
+  W -->|hardship · dispute · do-not-call| SL[Slack alert to the supervisor<br/>id · first name · reason · link]
+  CR([Daily cron<br/>about 09:00 India]) --> BR[Daily brief<br/>yesterday's numbers]
+  DB[(Calls table)] --> BR
+  BR --> AI[Gemini: one note<br/>what to change tomorrow]
+  AI --> OUT[Slack + email + /automations]
 ```
 - `lib/duekind/agent.ts` – one turn = engine (Gemini or scripted) + guard. The model never decides identity; offers are re-validated.
 - `lib/duekind/scripted.ts` + `templates.ts` – the fixed-script bot: offline engine *and* the baseline the AI must beat.
@@ -103,6 +115,16 @@ Every integration is **mock-first**: it goes live only when *all* of its env var
 | Calendar invites (.ics) | Gives the borrower a calendar reminder for the promised payment date (“Add to calendar” after a promise). | none | No API | [docs](https://datatracker.ietf.org/doc/html/rfc5545) |
 | WhatsApp share links | Lets a viewer open the WhatsApp confirmation on their own phone (“Open in WhatsApp”), without DueKind messaging anyone. | none | No API (wa.me link) | [docs](https://faq.whatsapp.com/5913398998672934) |
 <!-- INTEGRATIONS:END -->
+
+## After the call: follow-ups and the daily brief
+Once a call ends, DueKind follows up through the mock-first integrations above. With no keys, everything below is written to the Outbox on **/automations** as "would have sent…".
+
+- **Promise to pay → WhatsApp confirmation**, in the borrower's language with amounts formatted for their country. In the demo it goes to the owner's own WhatsApp (`WHATSAPP_TO`), which stands in for the borrower: DueKind never messages a number from the dataset. The call page shows `WhatsApp: ● sent / ○ mocked / ✕ failed`, an **Open in WhatsApp** link and an **Add to calendar** file for the payment date.
+- **Hardship, a dispute or do-not-call → supervisor alert** to `#collections-escalations`: account id, first name, reason, strategy and a link that opens that call (`/calls?open=<id>`). The wording is fixed in code, so no amount, no phone number and nothing a borrower said can reach Slack.
+- **Safety rails.** Each message is sent once per call even if Bolna repeats its update. At most `OUTBOUND_DAILY_CAP` (default 15) go out live per channel per UTC day; the rest are logged as mocked, with the reason. A Slack or WhatsApp outage never breaks a call: it is saved, and the message shows as `failed`.
+- **Daily collections brief** (job `daily-collections-brief`, code in `lib/duekind/brief*.ts`). Every morning at about 09:00 India time (07:30 in the UAE) Vercel Cron calls `/api/cron/daily-collections-brief` (needs `CRON_SECRET`; the Hobby plan allows one run a day, at some point in the hour). It reports **yesterday in India time**: calls by source (browser demo or Bolna phone), promises and ₹ promised (AED converted at the day's Frankfurter rate), escalations by reason, the top three objections, how many replies and offers the guard had to fix, and one short AI paragraph on what to change tomorrow. It goes to Slack and email, and the latest brief is shown on **/automations**. **Run now** works with no keys; if yesterday had no calls it reports today so far, and says so.
+
+Caveats, stated where the numbers appear: the brief is totals only (no names, accounts or phone numbers) and the AI is given counts, never transcripts. "Promised" is the first payment agreed, not the whole plan. Objections are read from what borrowers said with the same keyword matching the agent uses, so they are a guide, not a verdict. In mock mode the AI note is a saved response chosen by the day's biggest objection, and is labelled that way; if the AI is unavailable the brief goes out without a note rather than an invented one. A scheduled brief is sent once per day even if the scheduler fires twice.
 
 ## Dataset & honesty note
 **UCI "Default of Credit Card Clients"** (Yeh & Lien, 2009) – 30,000 Taiwanese card holders, April–Sept 2005, CC BY 4.0.

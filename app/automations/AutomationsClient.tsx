@@ -8,6 +8,8 @@ import type { SendResult } from '@/lib/integrations/types';
 import { StatusPill, type Tone } from '@/components/StatusPill';
 import { EmptyState } from '@/components/EmptyState';
 import { useSendToast } from '@/components/OutboxToast';
+import { BriefCard } from '@/components/duekind/BriefCard';
+import type { StoredBrief } from '@/lib/duekind/brief';
 
 interface JobInfo { id: string; title: string; description: string; scheduleHuman: string; cron: string }
 
@@ -19,7 +21,7 @@ const ago = (iso: string) => {
   return s < 60 ? 'just now' : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : `${Math.floor(s / 86400)} d ago`;
 };
 
-export function AutomationsClient({ jobs, runs, outbox, liveSending }: { jobs: JobInfo[]; runs: Record<string, LastRun>; outbox: OutboxRow[]; liveSending: boolean }) {
+export function AutomationsClient({ jobs, runs, outbox, brief, liveSending }: { jobs: JobInfo[]; runs: Record<string, LastRun>; outbox: OutboxRow[]; brief: StoredBrief | null; liveSending: boolean }) {
   const router = useRouter();
   const toast = useSendToast();
   const [busy, setBusy] = useState<string | null>(null);
@@ -69,6 +71,13 @@ export function AutomationsClient({ jobs, runs, outbox, liveSending }: { jobs: J
           );
         })}
       </CRow>
+
+      {brief ? <BriefCard brief={brief} /> : (
+        <CCard className="mb-4"><CCardBody>
+          <h2 className="h5">Latest daily brief</h2>
+          <p className="mb-0 text-body-secondary">No brief yet. Press <b>▶ Run now</b> on “Daily collections brief” above: it reads yesterday’s calls (or today’s so far if there were none), writes the AI note and sends it to Slack and email. Without keys it lands in the Outbox below as “would have sent…”.</p>
+        </CCardBody></CCard>
+      )}
 
       <CCard><CCardBody>
         <h2 className="h5">Outbox</h2>

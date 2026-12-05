@@ -1,0 +1,15 @@
+{
+  "task": "daily_brief",
+  "responses": {
+    "default": "This sample is too small to prove a pattern, so change one thing at a time. Keep the opening and the identity check as they are. Read the calls where an offer was made but no promise followed, and tomorrow call the accounts with the highest expected recovery first, inside the 08:00 to 19:00 window.",
+    "hardship": "Hardship was the most common reason a call changed course. Do not push these accounts: check that each one reached a human specialist within 48 hours and keep automated calls paused for them. For tomorrow’s batch, start with borrowers who are only one or two months late, since they are the most likely to agree a plan.",
+    "dispute": "The most common objection was that the debt is wrong or already paid. Ask operations to check those payment records first and hold reminders on the accounts until they have. Make sure the agent logs the dispute and stops negotiating. Everything else can run as normal tomorrow.",
+    "dnc": "Asking us to stop calling was the most common objection. Confirm every one of those borrowers is on the do-not-call list today, switch them to written contact only, and check that none of them is in tomorrow’s queue. Review how those calls opened: a softer first sentence may help.",
+    "cant_pay": "The most common objection was “I can’t pay that now”. Offer the smallest allowed first payment earlier in the call and spread the rest over more instalments, rather than repeating the full amount. Keep every offer inside policy, and hand anyone who mentions job loss or illness to a human.",
+    "discount": "The most common objection was a request for a discount. Hold the settlement offer for accounts that are 90 or more days late and lead with a longer instalment plan for everyone else. Say plainly what is not possible instead of repeating the same offer, and keep the tone calm.",
+    "counter": "Borrowers most often proposed their own amount or instalments. Check which of those fit inside policy and accept them quickly instead of making people negotiate again. Anything outside policy should get the nearest allowed plan, explained in one sentence.",
+    "busy": "The most common objection was “not a good time”. Offer a call-back inside the calling window at a time the borrower picks, and book it before ending the call. Try the early evening for the next batch and compare how many of those calls reach a promise.",
+    "wrong_person": "Wrong-person answers were the main objection. Disclose nothing, apologise and end the call, then mark those numbers for checking before they are dialled again. This is a contact-data problem first, so the script itself does not need to change.",
+    "abusive": "Some borrowers were abusive. Keep the agent calm and polite, end the call courteously once it is no longer productive, and never answer in kind. Check those accounts for hardship signals before anyone calls them again."
+  }
+}

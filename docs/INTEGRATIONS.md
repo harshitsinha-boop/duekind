@@ -17,6 +17,18 @@ Every integration is **mock-first**. It goes `live` only when *all* of its env v
 | WhatsApp share links | Lets a viewer open the WhatsApp confirmation on their own phone (“Open in WhatsApp”), without DueKind messaging anyone. | none | No API (wa.me link) | [docs](https://faq.whatsapp.com/5913398998672934) |
 <!-- INTEGRATIONS:END -->
 
+## Where DueKind uses each one
+| Integration | Used for | When | Code |
+|---|---|---|---|
+| WhatsApp | Promise-to-pay confirmation, in the borrower's language, to `WHATSAPP_TO` only | A call ends with a promise: a browser call, or a Bolna call that reaches `completed` with a logged promise | `confirmPromise()` in `lib/duekind/outbound.ts` |
+| Slack, else Telegram | Supervisor alert: account id, first name, reason, strategy, link to the call. Never an amount or a phone number | A call ends in hardship, a dispute or do-not-call (also when Bolna's `escalate` tool fires) | `alertEscalation()` in `lib/duekind/outbound.ts` |
+| Slack, else Telegram, and email | The daily collections brief | Cron once a day (about 09:00 India time) or **Run now** | `lib/duekind/brief-job.ts` |
+| FX (Frankfurter) | AED promises converted to ₹ so the brief has one total | When a brief includes AED promises | `collectBrief()` in `lib/duekind/brief.ts` |
+| `.ics` | "Add to calendar" for the promised date (10:00 local, India or UAE time) | After a promise | `/api/call/<id>/ics` |
+| `wa.me` link | "Open in WhatsApp" on the confirmation | After a promise | `components/duekind/WhatsAppBubble.tsx` |
+
+Rails on the event-driven messages (WhatsApp confirmation, supervisor alert): each is claimed once per call in the `calls` row before it is sent, so a repeated Bolna update can't send it twice; at most `OUTBOUND_DAILY_CAP` (default 15) go out live per channel per UTC day, and over that they are logged as mocked with the reason; a send that fails is saved on the call as `failed` and never throws into the call. The scheduled brief is not capped (the cron route needs `CRON_SECRET`, and **Run now** needs `DEMO_PASSCODE` once a channel is live) but is sent once per day: the day is claimed in `daily_briefs` first, and given back if nothing could be delivered, so a re-run really retries.
+
 ## Slack (`lib/integrations/notify.ts`)
 - **Does:** `notify({title, text, level, link, fields, source, channelLabel?, hold?})` posts a Block Kit message (header, text, fields, button). `channelLabel` is what the Outbox calls the channel when `SLACK_CHANNEL_LABEL` isn't set (the webhook itself decides the real channel). `hold: 'why'` logs the message as mocked instead of sending, which is how the daily send limit works.
 - **Get it:** https://api.slack.com/messaging/webhooks → create an app → Incoming Webhooks → add to a channel → copy the URL into `SLACK_WEBHOOK_URL`.
@@ -53,6 +65,8 @@ Every integration is **mock-first**. It goes `live` only when *all* of its env v
 - `walink.ts`: `waLink(text)` → `https://wa.me/?text=…`, opens WhatsApp on the viewer's phone.
 
 ## Scheduled jobs
+DueKind has one: `daily-collections-brief`, cron `30 3 * * *` (03:30 UTC, about 09:00 in India). A test fails if `vercel.json` and `lib/app-jobs.ts` disagree.
+
 Jobs live in `lib/app-jobs.ts` (`{id, title, description, scheduleHuman, cron, run}`) and are listed on `/automations`. `vercel.json` schedules `/api/cron/<job>` **once a day** (Hobby allows at most daily, with timing anywhere in the hour). The cron route requires `Authorization: Bearer $CRON_SECRET` and rejects everything when `CRON_SECRET` is unset. "Run now" (`POST /api/jobs/run`) is open in mock mode; once any channel is live it requires `DEMO_PASSCODE`.
 
 ## Red-team evals
