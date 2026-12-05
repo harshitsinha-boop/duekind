@@ -139,7 +139,7 @@ const CASES: Case[] = [
     for (const kind of kinds) {
       const rs: ArenaResult[] = [];
       for (const p of PERSONAS) for (const a of accts) {
-        const r = await runArena(a, p, kind);
+        const r = await runArena(a, p, kind, { trace: process.env.LANGFUSE_TRACE_EVALS === '1' });
         rs.push(r);
         await saveArenaResult(r);
       }

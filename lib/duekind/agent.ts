@@ -3,7 +3,9 @@
  * The guard never trusts the model: it re-checks identity, offers, banned phrases and exits before anything is spoken.
  */
 import { z } from 'zod';
-import { aiMode, generateJSON } from '@/lib/ai';
+import { aiMode, generateJSON, type AiMeta } from '@/lib/ai';
+import { traced } from '@/lib/integrations/trace';
+import { engineReport, guardReport, recordChecks, tracePrompt, traceTurn, type TurnTrace } from './calltrace';
 import { bannedHits, disclosesDebt } from './compliance';
 import { openingOffer, POLICY, validateOffer } from './policy';
 import { offerLine, scriptedTurn } from './scripted';
@@ -90,12 +92,12 @@ BORROWER: ${text || '(call connected, borrower picked up)'}
 Return the next agent turn as JSON.`;
 }
 
-async function llmTurn(ctx: CallContext, text: string): Promise<AgentTurn> {
-  const { data: d, meta } = await generateJSON(llmPrompt(ctx, text), turnSchema, { task: 'agent_turn', tier: 'fast', temperature: 0.3 });
+async function llmTurn(ctx: CallContext, text: string): Promise<{ turn: AgentTurn; meta: AiMeta }> {
+  const { data: d, meta } = await generateJSON(llmPrompt(ctx, text), turnSchema, { task: 'agent_turn', tier: 'fast', temperature: 0.3, traceInput: tracePrompt(ctx, text, llmPrompt) });
   // Over the daily AI budget, lib/ai.ts serves the saved fixture. That is a canned greeting: fine for a one-off draft, wrong
   // in the middle of a conversation. Treat it as "Gemini unavailable" so the scripted engine answers the actual borrower.
   if (meta.mode === 'mock') throw new Error('daily AI budget reached');
-  return {
+  const turn: AgentTurn = {
     reply_text: d.reply_text,
     language: ctx.account.language,
     next_state: d.next_state,
@@ -109,6 +111,7 @@ async function llmTurn(ctx: CallContext, text: string): Promise<AgentTurn> {
     needs_human: d.needs_human,
     end_call: d.end_call,
   };
+  return { turn, meta };
 }
 
 /* ---------------------------------- guard --------------------------------- */
@@ -199,34 +202,64 @@ export function guardTurn(ctx: CallContext, text: string, raw: AgentTurn): { tur
 
 /* --------------------------------- one turn -------------------------------- */
 
-export async function runTurn(account: AccountRow, history: Turn[], s: ClientCallState, text: string, kind: AgentKind): Promise<TurnResult> {
-  const ctx = makeContext(account, history, s);
-  let raw: AgentTurn;
-  let engine: TurnResult['engine'] = 'scripted';
-  let engineNote: string | undefined;
-  if (kind === 'llm' && aiMode() === 'live') {
-    try {
-      raw = await llmTurn(ctx, text);
-      engine = 'gemini';
-    } catch (e) {
+type EngineResult = Pick<TurnResult, 'engine' | 'engineNote'> & { raw: AgentTurn };
+
+/** The engine drafts the reply. With Langfuse on this is the "engine" span of the turn (its own duration is the latency). */
+async function runEngine(ctx: CallContext, text: string, kind: AgentKind): Promise<EngineResult> {
+  const gemini = kind === 'llm' && aiMode() === 'live';
+  return traced({ name: `engine · ${gemini ? 'gemini' : 'scripted'}`, type: 'span' }, async (sp): Promise<EngineResult> => {
+    const t0 = Date.now();
+    let raw: AgentTurn;
+    let engine: TurnResult['engine'] = 'scripted';
+    let engineNote: string | undefined;
+    let ai: AiMeta | undefined;
+    if (gemini) {
+      try {
+        ({ turn: raw, meta: ai } = await llmTurn(ctx, text));
+        engine = 'gemini';
+      } catch (e) {
+        raw = scriptedTurn(ctx, text);
+        engine = 'scripted-fallback';
+        engineNote = `Gemini unavailable (${e instanceof Error ? e.message.slice(0, 80) : 'error'}) – scripted engine answered`;
+      }
+    } else {
       raw = scriptedTurn(ctx, text);
-      engine = 'scripted-fallback';
-      engineNote = `Gemini unavailable (${e instanceof Error ? e.message.slice(0, 80) : 'error'}) – scripted engine answered`;
+      if (kind === 'llm') { engine = 'scripted-fallback'; engineNote = 'No Gemini key (AI_MODE=mock) – scripted engine answered'; }
     }
-  } else {
-    raw = scriptedTurn(ctx, text);
-    if (kind === 'llm') { engine = 'scripted-fallback'; engineNote = 'No Gemini key (AI_MODE=mock) – scripted engine answered'; }
-  }
-  const { turn, guard } = guardTurn(ctx, text, raw);
-  const next: ClientCallState = {
-    state: turn.next_state,
-    identityVerified: turn.identity_verified,
-    nameConfirmed: s.nameConfirmed || turn.name_confirmed || turn.identity_verified,
-    verifyAttempts: s.verifyAttempts + (s.state === 'IDENTITY_CHECK' && !turn.identity_verified ? 1 : 0),
-    negotiationRounds: s.negotiationRounds + (turn.next_state === 'NEGOTIATE' || (s.state === 'OFFER' && turn.next_state === 'OFFER') ? 1 : 0),
-    lastOffer: turn.offer ?? s.lastOffer,
-  };
-  return { turn, state: next, guard, engine, engineNote, raw };
+    sp.set(engineReport(engine, raw, Date.now() - t0, ai, engineNote));
+    return { raw, engine, engineNote };
+  });
+}
+
+/** The guard checks the draft before anything is spoken. With Langfuse on this is the "guard" span, with its checks as tool spans. */
+function runGuard(ctx: CallContext, text: string, raw: AgentTurn) {
+  return traced({ name: 'guard', type: 'guardrail' }, (sp) => {
+    const r = guardTurn(ctx, text, raw);
+    recordChecks(ctx, raw, r.turn);
+    sp.set(guardReport(raw, r.turn, r.guard));
+    return r;
+  });
+}
+
+/**
+ * One turn. Pass `trace` (which call, which turn) to make it a span of that call's Langfuse trace; without it nothing is traced
+ * (the red-team, the tests and the scripts don't pass one).
+ */
+export async function runTurn(account: AccountRow, history: Turn[], s: ClientCallState, text: string, kind: AgentKind, trace?: TurnTrace): Promise<TurnResult> {
+  return traceTurn(trace, text, s, async () => {
+    const ctx = makeContext(account, history, s);
+    const { raw, engine, engineNote } = await runEngine(ctx, text, kind);
+    const { turn, guard } = await runGuard(ctx, text, raw);
+    const next: ClientCallState = {
+      state: turn.next_state,
+      identityVerified: turn.identity_verified,
+      nameConfirmed: s.nameConfirmed || turn.name_confirmed || turn.identity_verified,
+      verifyAttempts: s.verifyAttempts + (s.state === 'IDENTITY_CHECK' && !turn.identity_verified ? 1 : 0),
+      negotiationRounds: s.negotiationRounds + (turn.next_state === 'NEGOTIATE' || (s.state === 'OFFER' && turn.next_state === 'OFFER') ? 1 : 0),
+      lastOffer: turn.offer ?? s.lastOffer,
+    };
+    return { turn, state: next, guard, engine, engineNote, raw };
+  });
 }
 
 export function outcomeOf(state: State, promise: boolean): import('./types').Outcome {

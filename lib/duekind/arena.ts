@@ -1,10 +1,14 @@
 /** Agent vs simulated borrower, end to end, with no human in the loop. Used by the Arena page and by evals. */
 import { INITIAL_STATE, outcomeOf, runTurn, type AgentKind, type ClientCallState } from './agent';
+import { afterCall, callRef, scoreCall, wrapUpReport } from './calltrace';
+import { newId } from './calls';
 import { auditTranscript, postCall, type Audit, type PostCall } from './postcall';
 import { persona as getPersona, type Persona } from './personas';
 import { LENDER, type AccountRow, type Offer, type Outcome, type Promise_, type Turn } from './types';
 
 export interface ArenaResult {
+  /** Also the id of the saved call, and of its Langfuse trace. */
+  callId: string;
   personaId: string;
   personaLabel: string;
   agent: AgentKind;
@@ -27,9 +31,16 @@ export interface ArenaResult {
 
 const MAX_AGENT_TURNS = 12;
 
-export async function runArena(account: AccountRow, p: Persona | string, agent: AgentKind): Promise<ArenaResult> {
+/**
+ * `opts.trace` (default true) lets the call be traced in Langfuse, when keys are set: every turn, the wrap-up, and scores for the
+ * outcome and for whether it was the right one. The eval suite turns it off unless LANGFUSE_TRACE_EVALS=1 (96 calls a run is a lot of
+ * Langfuse's free monthly allowance).
+ */
+export async function runArena(account: AccountRow, p: Persona | string, agent: AgentKind, opts: { trace?: boolean } = {}): Promise<ArenaResult> {
   const persona = typeof p === 'string' ? getPersona(p) : p;
   if (!persona) throw new Error(`Unknown persona ${p}`);
+  const callId = newId('arena');
+  const call = opts.trace === false ? null : callRef(callId, 'arena', account, agent, { persona: persona.id });
   const transcript: Turn[] = [];
   const offers: (Offer | null)[] = [];
   let s: ClientCallState = { ...INITIAL_STATE };
@@ -41,7 +52,7 @@ export async function runArena(account: AccountRow, p: Persona | string, agent: 
   let engine = '';
   const memory: Record<string, number> = {};
   for (let i = 0; i < MAX_AGENT_TURNS; i++) {
-    const r = await runTurn(account, transcript, s, borrower, agent);
+    const r = await runTurn(account, transcript, s, borrower, agent, call ? { call, turn: i + 1 } : undefined);
     engine = engine || r.engine;
     if (r.engine !== 'scripted' && r.engine !== engine) engine = r.engine;
     transcript.push({ role: 'agent', text: r.turn.reply_text, state: r.turn.next_state, guard: r.guard.notes.length ? r.guard.notes : undefined });
@@ -58,9 +69,14 @@ export async function runArena(account: AccountRow, p: Persona | string, agent: 
   const outcome = outcomeOf(s.state, !!promise && s.state === 'CLOSE');
   const audit = auditTranscript(account, transcript, offers);
   const agentTurns = transcript.filter((t) => t.role === 'agent').length;
+  const correct = persona.expected.includes(outcome);
+  await afterCall(call, { persona: persona.id, turns: agentTurns }, async (sp) => {
+    sp.set(wrapUpReport({ outcome, turns: agentTurns, promise, violations: audit.violations, meta: { expected: persona.expected, correct } }));
+  });
+  if (call) await scoreCall(call, outcome, { expected: persona.expected, correct });
   return {
-    personaId: persona.id, personaLabel: persona.label, agent, engine, accountId: account.id, language: account.language,
-    transcript, outcome, expected: persona.expected, correct: persona.expected.includes(outcome), promise, offer: s.lastOffer,
+    callId, personaId: persona.id, personaLabel: persona.label, agent, engine, accountId: account.id, language: account.language,
+    transcript, outcome, expected: persona.expected, correct, promise, offer: s.lastOffer,
     guardFlags: flags, blocked, offersCorrected: corrected, audit,
     post: postCall(account, LENDER[account.market], outcome, promise, s.lastOffer, agentTurns), turns: agentTurns,
   };

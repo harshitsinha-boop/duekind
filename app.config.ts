@@ -61,7 +61,7 @@ export const APP = {
     telegram: 'The same escalation alerts and daily brief, to a personal Telegram chat (used instead of Slack when only Telegram is set up).',
     email: 'Sends the owner the daily collections brief: yesterday’s calls, promises and ₹ promised, escalations, top objections, and an AI note on what to change tomorrow.',
     whatsapp: 'After a promise to pay, sends the confirmation in the borrower’s own language to the owner’s test number only, never to a number in the dataset.',
-    langfuse: 'Records every AI call (task, model, time, tokens, cache hit) so a slow or odd reply can be inspected.',
+    langfuse: 'One trace per call: a span for every turn (the engine, scripted or Gemini, with time and tokens; the guard, with the rules it flagged and whether it rewrote the reply; the tool calls), scored with the outcome and, in the Arena, whether it was the right one.',
     fx: 'Converts UAE (AED) promises into ₹ at the day’s central-bank rate, so the daily brief has one portfolio total.',
     ics: 'Gives the borrower a calendar reminder for the promised payment date (“Add to calendar” after a promise).',
     walink: 'Lets a viewer open the WhatsApp confirmation on their own phone (“Open in WhatsApp”), without DueKind messaging anyone.',

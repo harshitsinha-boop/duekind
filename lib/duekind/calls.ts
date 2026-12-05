@@ -35,7 +35,7 @@ export async function insertCall(c: Partial<CallRow> & { account_id: string; sou
 
 export async function saveArenaResult(r: ArenaResult): Promise<string> {
   return insertCall({
-    account_id: r.accountId, source: 'arena', engine: r.engine, agent_kind: r.agent, persona: r.personaId, language: r.language, transcript: r.transcript,
+    id: r.callId, account_id: r.accountId, source: 'arena', engine: r.engine, agent_kind: r.agent, persona: r.personaId, language: r.language, transcript: r.transcript,
     outcome: r.outcome, promise_amount: r.promise?.amount, promise_date: r.promise?.date, promise_method: r.promise?.method,
     compliance_flags: [...new Set([...r.guardFlags, ...r.audit.violations])], blocked_replies: r.blocked, offers_corrected: r.offersCorrected, turns: r.turns,
     summary: r.post.summary, crm_note: r.post.crmNote, whatsapp: r.post.whatsapp, next_action: r.post.nextAction,

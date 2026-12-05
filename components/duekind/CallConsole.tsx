@@ -80,6 +80,8 @@ export function CallConsole({ account, liveConfig, compact = false }: { account:
   const [listening, setListening] = useState(false);
   const [voiceOk, setVoiceOk] = useState(true);
   const endRef = useRef<HTMLDivElement>(null);
+  // The server names the call on its first reply; every later turn and the save send the name back, so one call is one trace in Langfuse.
+  const callIdRef = useRef('');
   const started = transcript.length > 0;
   const acct = useMemo(() => ({ ...account, language: lang }), [account, lang]);
 
@@ -102,6 +104,7 @@ export function CallConsole({ account, liveConfig, compact = false }: { account:
 
   const reset = () => {
     setTranscript([]); setCs(INITIAL); setOffers([]); setFlags([]); setBlocked(0); setCorrected(0); setPromise(null); setEnded(false); setPost(null); setError(''); setEngineNote(''); setEngine('');
+    callIdRef.current = '';
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
   };
 
@@ -110,7 +113,7 @@ export function CallConsole({ account, liveConfig, compact = false }: { account:
     try {
       const r = await fetch('/api/call/save', {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ accountId: account.id, lang, engine: mode === 'voice' ? 'browser' : 'text', agentKind: agent, finalState, transcript: t, offers: offs, promise: pr, lastOffer: s.lastOffer, guardFlags: fl, blocked: bl, offersCorrected: co }),
+        body: JSON.stringify({ callId: callIdRef.current || undefined, accountId: account.id, lang, engine: mode === 'voice' ? 'browser' : 'text', agentKind: agent, finalState, transcript: t, offers: offs, promise: pr, lastOffer: s.lastOffer, guardFlags: fl, blocked: bl, offersCorrected: co }),
       });
       const j = await r.json();
       if (r.ok) { setPost(j); if (j.sent?.length) toast(j.sent); } else setError(j.error ?? 'Could not save the call');
@@ -125,10 +128,11 @@ export function CallConsole({ account, liveConfig, compact = false }: { account:
     try {
       const r = await fetch('/api/call/turn', {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ accountId: account.id, lang, agent, text, history: transcript.map(({ role, text: tt, state }) => ({ role, text: tt, state })), state: cs }),
+        body: JSON.stringify({ callId: callIdRef.current || undefined, accountId: account.id, lang, agent, text, history: transcript.map(({ role, text: tt, state }) => ({ role, text: tt, state })), state: cs }),
       });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error ?? 'The agent did not answer');
+      if (typeof j.callId === 'string') callIdRef.current = j.callId;
       const turn: Turn = { role: 'agent', text: j.turn.reply_text, state: j.turn.next_state, guard: j.guard.notes.length ? j.guard.notes : undefined };
       const t2 = [...hist, turn];
       const offs = [...offers, j.turn.offer];

@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { outcomeOf } from '@/lib/duekind/agent';
-import { insertCall } from '@/lib/duekind/calls';
+import { afterCall, callRef, scoreCall, validCallId, wrapUpReport } from '@/lib/duekind/calltrace';
+import { insertCall, newId } from '@/lib/duekind/calls';
 import { alertEscalation, confirmPromise } from '@/lib/duekind/outbound';
 import { auditTranscript, postCall } from '@/lib/duekind/postcall';
 import { getAccount } from '@/lib/duekind/queries';
@@ -13,6 +14,8 @@ export const maxDuration = 30;
 
 const offer = z.object({ first_payment: z.number(), installments: z.number(), discount_pct: z.number() });
 const body = z.object({
+  /** The call id the turns carried (see /api/call/turn), so the wrap-up lands in the same Langfuse trace. */
+  callId: z.string().max(80).optional(),
   accountId: z.string().max(20),
   lang: z.enum(['en', 'hinglish', 'hi', 'ar']).optional(),
   engine: z.enum(['text', 'browser']),
@@ -40,19 +43,25 @@ export async function POST(req: Request) {
   const account = found && b.lang ? { ...found, language: b.lang } : found;
   if (!account) return NextResponse.json({ error: 'Account not found' }, { status: 404 });
   const outcome = outcomeOf(b.finalState, !!b.promise && b.finalState === 'CLOSE');
-  const audit = auditTranscript(account, b.transcript, b.offers);
   const turns = b.transcript.filter((t) => t.role === 'agent').length;
-  const post = postCall(account, LENDER[account.market], outcome, b.promise, b.lastOffer, turns);
-  const id = await insertCall({
-    account_id: account.id, source: 'live', engine: b.engine, agent_kind: b.agentKind, language: account.language, transcript: b.transcript,
-    outcome, promise_amount: b.promise?.amount, promise_date: b.promise?.date, promise_method: b.promise?.method,
-    compliance_flags: [...new Set([...b.guardFlags, ...audit.violations])], blocked_replies: b.blocked, offers_corrected: b.offersCorrected, turns,
-    summary: post.summary, crm_note: post.crmNote, whatsapp: post.whatsapp, next_action: post.nextAction,
+  const trace = callRef(validCallId(b.callId) ? b.callId : newId('call'), 'live', account, b.agentKind);
+  const done = await afterCall(trace, { finalState: b.finalState, turns }, async (sp) => {
+    const audit = auditTranscript(account, b.transcript, b.offers);
+    const post = postCall(account, LENDER[account.market], outcome, b.promise, b.lastOffer, turns);
+    const id = await insertCall({
+      account_id: account.id, source: 'live', engine: b.engine, agent_kind: b.agentKind, language: account.language, transcript: b.transcript,
+      outcome, promise_amount: b.promise?.amount, promise_date: b.promise?.date, promise_method: b.promise?.method,
+      compliance_flags: [...new Set([...b.guardFlags, ...audit.violations])], blocked_replies: b.blocked, offers_corrected: b.offersCorrected, turns,
+      summary: post.summary, crm_note: post.crmNote, whatsapp: post.whatsapp, next_action: post.nextAction,
+    });
+    const sent: SendResult[] = [];
+    const wa = await confirmPromise(id);
+    if (wa) sent.push(wa);
+    const alert = await alertEscalation(id, new URL(req.url).origin);
+    if (alert) sent.push(alert);
+    sp.set(wrapUpReport({ outcome, turns, promise: b.promise, violations: audit.violations, followUps: sent, meta: { savedAs: id } }));
+    return { id, post, audit, sent };
   });
-  const sent: SendResult[] = [];
-  const wa = await confirmPromise(id);
-  if (wa) sent.push(wa);
-  const alert = await alertEscalation(id, new URL(req.url).origin);
-  if (alert) sent.push(alert);
-  return NextResponse.json({ id, post, audit, sent });
+  await scoreCall(trace, outcome);
+  return NextResponse.json(done);
 }

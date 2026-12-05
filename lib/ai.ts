@@ -24,6 +24,8 @@ export interface AiOptions {
   grounding?: boolean;
   system?: string;
   temperature?: number;
+  /** What Langfuse shows as the prompt when it must differ from what the model gets (e.g. a security answer masked). */
+  traceInput?: string;
 }
 
 export interface AiMeta {
@@ -278,12 +280,12 @@ async function generateTextInner(prompt: string, opts: AiOptions): Promise<AiRes
 
 export async function generateJSON<S extends z.ZodType>(prompt: string, schema: S, opts: AiOptions): Promise<AiResult<z.infer<S>>> {
   const r = await generateJSONInner(prompt, schema, opts);
-  void traceAi({ task: opts.task, model: r.meta.model, mode: r.meta.mode, latencyMs: r.meta.latencyMs, inputTokens: r.meta.inputTokens, outputTokens: r.meta.outputTokens, cacheHit: r.meta.mode === 'cache', input: prompt, output: JSON.stringify(r.data) });
+  void traceAi({ task: opts.task, model: r.meta.model, mode: r.meta.mode, latencyMs: r.meta.latencyMs, inputTokens: r.meta.inputTokens, outputTokens: r.meta.outputTokens, cacheHit: r.meta.mode === 'cache', input: opts.traceInput ?? prompt, output: JSON.stringify(r.data) });
   return r;
 }
 
 export async function generateText(prompt: string, opts: AiOptions): Promise<AiResult<string>> {
   const r = await generateTextInner(prompt, opts);
-  void traceAi({ task: opts.task, model: r.meta.model, mode: r.meta.mode, latencyMs: r.meta.latencyMs, inputTokens: r.meta.inputTokens, outputTokens: r.meta.outputTokens, cacheHit: r.meta.mode === 'cache', input: prompt, output: r.data });
+  void traceAi({ task: opts.task, model: r.meta.model, mode: r.meta.mode, latencyMs: r.meta.latencyMs, inputTokens: r.meta.inputTokens, outputTokens: r.meta.outputTokens, cacheHit: r.meta.mode === 'cache', input: opts.traceInput ?? prompt, output: r.data });
   return r;
 }

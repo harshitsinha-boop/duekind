@@ -96,6 +96,7 @@ flowchart LR
 ```
 - `lib/duekind/agent.ts` – one turn = engine (Gemini or scripted) + guard. The model never decides identity; offers are re-validated.
 - `lib/duekind/scripted.ts` + `templates.ts` – the fixed-script bot: offline engine *and* the baseline the AI must beat.
+- `lib/duekind/calltrace.ts`, `lib/integrations/trace.ts` – optional Langfuse tracing: one trace per call, a span per turn (engine, guard, tool calls), scored with the outcome and, in the Arena, whether it was right. Does nothing without keys.
 - `lib/duekind/bolna.ts`, `app/api/bolna/*` – agent definition, outbound call, webhook, and the 4 tools Bolna's LLM calls mid-call.
 - `config/policy.json`, `config/compliance.json` – offer limits and fair-collection rules, editable without code.
 - `pipeline/prep_duekind.py` – features, LightGBM vs logistic vs human-rule baselines, out-of-fold scores, reasons, strategy, queue.
@@ -110,7 +111,7 @@ Every integration is **mock-first**: it goes live only when *all* of its env var
 | Telegram alerts | The same escalation alerts and daily brief, to a personal Telegram chat (used instead of Slack when only Telegram is set up). | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Bots are free | [docs](https://core.telegram.org/bots/api#sendmessage) |
 | Email (Resend) | Sends the owner the daily collections brief: yesterday’s calls, promises and ₹ promised, escalations, top objections, and an AI note on what to change tomorrow. | `RESEND_API_KEY`, `RESEND_TO`, `RESEND_FROM (optional)` | 100/day, 3,000/month. Until a domain is verified, the test sender only delivers to your own Resend account email | [docs](https://resend.com/docs/api-reference/emails/send-email) |
 | WhatsApp (Cloud API) | After a promise to pay, sends the confirmation in the borrower’s own language to the owner’s test number only, never to a number in the dataset. | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TO` | Meta’s free test number can message up to 5 verified recipients | [docs](https://developers.facebook.com/docs/whatsapp/cloud-api/guides/send-messages) |
-| Langfuse tracing | Records every AI call (task, model, time, tokens, cache hit) so a slow or odd reply can be inspected. | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` | Hobby plan: free, 50k units/month | [docs](https://langfuse.com/docs/observability/sdk/instrumentation) |
+| Langfuse tracing | One trace per call: a span for every turn (the engine, scripted or Gemini, with time and tokens; the guard, with the rules it flagged and whether it rewrote the reply; the tool calls), scored with the outcome and, in the Arena, whether it was the right one. | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` | Hobby plan: free, 50k units/month | [docs](https://langfuse.com/docs/observability/sdk/instrumentation) |
 | FX rates (Frankfurter) | Converts UAE (AED) promises into ₹ at the day’s central-bank rate, so the daily brief has one portfolio total. | none | Free, no key | [docs](https://frankfurter.dev) |
 | Calendar invites (.ics) | Gives the borrower a calendar reminder for the promised payment date (“Add to calendar” after a promise). | none | No API | [docs](https://datatracker.ietf.org/doc/html/rfc5545) |
 | WhatsApp share links | Lets a viewer open the WhatsApp confirmation on their own phone (“Open in WhatsApp”), without DueKind messaging anyone. | none | No API (wa.me link) | [docs](https://faq.whatsapp.com/5913398998672934) |
@@ -125,6 +126,27 @@ Once a call ends, DueKind follows up through the mock-first integrations above. 
 - **Daily collections brief** (job `daily-collections-brief`, code in `lib/duekind/brief*.ts`). Every morning at about 09:00 India time (07:30 in the UAE) Vercel Cron calls `/api/cron/daily-collections-brief` (needs `CRON_SECRET`; the Hobby plan allows one run a day, at some point in the hour). It reports **yesterday in India time**: calls by source (browser demo or Bolna phone), promises and ₹ promised (AED converted at the day's Frankfurter rate), escalations by reason, the top three objections, how many replies and offers the guard had to fix, and one short AI paragraph on what to change tomorrow. It goes to Slack and email, and the latest brief is shown on **/automations**. **Run now** works with no keys; if yesterday had no calls it reports today so far, and says so.
 
 Caveats, stated where the numbers appear: the brief is totals only (no names, accounts or phone numbers) and the AI is given counts, never transcripts. "Promised" is the first payment agreed, not the whole plan. Objections are read from what borrowers said with the same keyword matching the agent uses, so they are a guide, not a verdict. In mock mode the AI note is a saved response chosen by the day's biggest objection, and is labelled that way; if the AI is unavailable the brief goes out without a note rather than an invented one. A scheduled brief is sent once per day even if the scheduler fires twice.
+
+## Traces: one call, one Langfuse trace
+With the three `LANGFUSE_*` keys set (optional, free Hobby plan), every call is traced; without them nothing is imported, sent or slowed. A browser call, an Arena run and a Bolna phone call each become **one trace**, drawn the way the call went:
+
+```
+DueKind call · browser | arena | phone          one trace, named and tagged (language, agent)
+├─ turn 1 … turn N       what the borrower said → the reply that was actually spoken
+│  ├─ engine · scripted | gemini    who wrote the draft, how long it took; for Gemini the model and tokens
+│  │  └─ agent_turn                  the Gemini call itself (a generation)
+│  └─ guard                          draft in → reply out, rules flagged, rewritten yes/no
+│     ├─ verify_identity             the server's identity check
+│     └─ check_offer                 is the offer inside policy
+└─ after call            outcome · the independent audit · follow-ups (WhatsApp, supervisor alert)
+scores:  outcome (every call)  ·  correct (Arena: was it the right outcome for that borrower)
+```
+A phone call is made of the tool calls Bolna sent to our server (`verify_identity`, `check_offer`, `log_promise`, `escalate`) and the after-call span, because Bolna runs the conversation itself. Whatever the guard had to fix, a fallback to the scripted engine, or an audit finding shows as a warning, so a bad call can be found by filtering on level.
+
+- **Privacy.** Ids, labels, outcomes and timings, plus the demo's own words (what a visitor typed or the simulated borrower said, cut to 500 characters). Never a full name, a phone number or a birth year: any year said before the borrower is verified is shown as `[year]`, in the turn and in the copy of the Gemini prompt that Langfuse gets (the model itself still sees the real prompt), and the phone agent's year is `[hidden]`.
+- **Never in the way.** Spans are sent as they finish and flushed after the response, so no visitor waits on Langfuse; a failure is logged (secrets scrubbed) and swallowed; if the SDK can't start, the call simply runs untraced.
+- **Free-tier cost.** Every span and score is one unit, and Hobby has 50k a month. Measured: a typical call is about 22 units, so roughly 2,000 calls a month. `npm run eval` makes 80 Arena calls per agent (about 1,800 units), so evals aren't traced unless you set `LANGFUSE_TRACE_EVALS=1`; the Arena page always is. Details: [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md).
+- **What is verified, and what is not.** `tests/tracing.test.ts` and `tests/tracing-llm.test.ts` run the real tracing SDK into an in-memory exporter and check the trace as Langfuse would receive it: which spans, their parents, types, inputs, outputs and levels, the scores, the privacy rules, and that a broken Langfuse can't break a call. The Gemini path is checked with the model stubbed. **No trace has been sent to a live Langfuse project yet** (that needs keys), so there is no screenshot here; one goes in this section once the keys are in. `npm run send:test -- langfuse` checks the keys and sends a test trace.
 
 ## Dataset & honesty note
 **UCI "Default of Credit Card Clients"** (Yeh & Lien, 2009) – 30,000 Taiwanese card holders, April–Sept 2005, CC BY 4.0.
@@ -152,7 +174,7 @@ Regenerate the data: put the UCI `.xls`/`.zip` in `data/raw/`, then `python3 -m 
 ## Keys last
 ```bash
 npm run setup:keys     # Gemini → Neon → (optional) Slack/Telegram/email/WhatsApp/Langfuse → GitHub → Vercel → (optional) Bolna → smoke test
-npm run send:test -- slack|telegram|email|whatsapp|langfuse   # one live test message to yourself
+npm run send:test -- slack|telegram|email|whatsapp|langfuse   # one live test message to yourself (langfuse: checks the keys, then sends one test trace)
 npm run bolna:setup    # after deploy: creates the India + UAE Bolna agents pointing at your URL
 AI_MODE=live npm run eval   # adds the AI-agent arena rows
 ```
