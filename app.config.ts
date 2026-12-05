@@ -17,6 +17,7 @@ export const APP = {
     { href: '/arena', label: 'Arena (AI vs script)', icon: 'cilGraph' },
     { href: '/calls', label: 'Call recordings', icon: 'cilMediaPlay' },
     { href: '/how-it-works', label: 'How it works', icon: 'cilLightbulb' },
+    { href: '/automations', label: 'Automations', icon: 'cilBolt' },
     { href: '/evals', label: 'Evals', icon: 'cilChartLine' },
   ],
   tour: [
@@ -48,6 +49,17 @@ export const APP = {
     'Larger models for the hardest calls and per-lender fine-tuned tone; a real-time supervisor dashboard with barge-in.',
     'Live credit-bureau and payment data instead of a 2005 snapshot; champion/challenger tests on scripts.',
   ],
+  /** What each integration does IN THIS APP (shown on /how-it-works and in the README). Edit per app. */
+  integrations: {
+    slack: 'Alerts #collections-escalations the moment a borrower reports hardship, disputes the debt or asks not to be called, and posts the daily collections brief. Only the account id, first name and reason are sent: never amounts or phone numbers.',
+    telegram: 'The same escalation alerts and daily brief, to a personal Telegram chat (used instead of Slack when only Telegram is set up).',
+    email: 'Sends the owner the daily collections brief: yesterday’s calls, promises and ₹ promised, escalations, top objections, and an AI note on what to change tomorrow.',
+    whatsapp: 'After a promise to pay, sends the confirmation in the borrower’s own language to the owner’s test number only, never to a number in the dataset.',
+    langfuse: 'Records every AI call (task, model, time, tokens, cache hit) so a slow or odd reply can be inspected.',
+    fx: 'Converts UAE (AED) promises into ₹ at the day’s central-bank rate, so the daily brief has one portfolio total.',
+    ics: 'Gives the borrower a calendar reminder for the promised payment date (“Add to calendar” after a promise).',
+    walink: 'Lets a viewer open the WhatsApp confirmation on their own phone (“Open in WhatsApp”), without DueKind messaging anyone.',
+  },
   currency: 'INR' as 'INR' | 'AED' | 'USD',
 };
 export type AppConfig = typeof APP;

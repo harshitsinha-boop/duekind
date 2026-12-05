@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { query } from '@/lib/db';
 import { validateOffer, openingOffer } from '@/lib/duekind/policy';
 import { guardTurn, INITIAL_STATE, makeContext, runTurn } from '@/lib/duekind/agent';
 import { detectIntent, parseAmount, parseDate, parseInstallments, planNumbers } from '@/lib/duekind/text';
@@ -123,5 +124,22 @@ describe('bolna transcript parsing', () => {
     expect(parseTranscript('assistant: Hello\nuser: Haan ji\nassistant: Thanks')).toEqual([
       { role: 'agent', text: 'Hello' }, { role: 'borrower', text: 'Haan ji' }, { role: 'agent', text: 'Thanks' },
     ]);
+  });
+});
+
+describe('live engine and the daily AI budget', () => {
+  it('answers with the scripted engine, not a canned fixture, once the budget is used up', async () => {
+    vi.stubEnv('AI_MODE', 'live');
+    vi.stubEnv('GEMINI_FAST_MODEL', 'test-model');
+    vi.stubEnv('AI_DAILY_BUDGET', '1');
+    await query(`INSERT INTO app_events(kind, payload) VALUES ('ai_call', '{}')`);
+    try {
+      const r = await runTurn(A, [], INITIAL_STATE, '', 'llm');
+      expect(r.engine).toBe('scripted-fallback');
+      expect(r.engineNote).toMatch(/budget/i);
+      expect(r.turn.reply_text.length).toBeGreaterThan(10);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

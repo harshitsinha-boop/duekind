@@ -91,7 +91,10 @@ Return the next agent turn as JSON.`;
 }
 
 async function llmTurn(ctx: CallContext, text: string): Promise<AgentTurn> {
-  const { data: d } = await generateJSON(llmPrompt(ctx, text), turnSchema, { task: 'agent_turn', tier: 'fast', temperature: 0.3 });
+  const { data: d, meta } = await generateJSON(llmPrompt(ctx, text), turnSchema, { task: 'agent_turn', tier: 'fast', temperature: 0.3 });
+  // Over the daily AI budget, lib/ai.ts serves the saved fixture. That is a canned greeting: fine for a one-off draft, wrong
+  // in the middle of a conversation. Treat it as "Gemini unavailable" so the scripted engine answers the actual borrower.
+  if (meta.mode === 'mock') throw new Error('daily AI budget reached');
   return {
     reply_text: d.reply_text,
     language: ctx.account.language,

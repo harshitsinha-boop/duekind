@@ -1,6 +1,6 @@
 # DueKind eval report
 
-_Generated 2026-12-05T14:49:22.615Z · AI mode: **mock** (AI-agent arena rows appear after adding a Gemini key and running `AI_MODE=live npm run eval`)_
+_Generated 2026-12-05T15:23:52.180Z · AI mode: **mock** (AI-agent arena rows appear after adding a Gemini key and running `AI_MODE=live npm run eval`)_
 
 | Suite | Metric | Value | Target | Pass |
 |---|---|---|---|---|
