@@ -22,6 +22,7 @@ export const GLOSSARY: Record<string, string> = {
   cache: 'A saved copy of an earlier answer so repeat clicks are instant and free.',
   'free tier': 'The no-cost plan of a cloud service, with usage limits.',
   eval: 'A repeatable test that measures how well the agent does, in numbers.',
+  'human check': 'A person reads a call and marks it Pass or Fail. A program can spot a broken rule, but not whether a call felt right, so ten calls are read by hand.',
   grounding: 'Making the AI base its answer on real data or search results instead of guessing.',
   precision: 'Of everything the agent flagged, the share that was actually right.',
   recall: 'Of everything that really mattered, the share the agent caught.',

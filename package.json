@@ -24,6 +24,7 @@
     "eval:redteam": "tsx scripts/redteam.ts",
     "docs:integrations": "tsx scripts/gen-integrations-docs.ts",
     "send:test": "tsx scripts/test-send.ts",
+    "review:draw": "tsx scripts/review-draw.ts",
     "smoke": "tsx scripts/smoke-test.ts",
     "setup:keys": "tsx scripts/setup-keys.ts",
     "data:prep": "if [ -x .venv/bin/python ]; then .venv/bin/python pipeline/prep_duekind.py; else python3 pipeline/prep_duekind.py; fi",

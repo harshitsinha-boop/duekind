@@ -69,6 +69,15 @@ npx promptfoo@0.127.0 view        # open promptfoo's own results matrix
 ```
 promptfoo 0.127.0 needs Node 22.22+ or 24.15+; `npm run eval` has no such requirement. All accounts in the cases are synthetic fixtures (`evals/redteam/accounts.ts`).
 
+### Human check: ten calls read by a person
+The automatic checks can say that a reply broke a rule; they cannot say whether a call *felt* right. [`/evals/review`](app/evals/review/page.tsx) shows ten simulated calls, one for each of the first ten kinds of borrower, spread over English, Hinglish, Hindi and Arabic. A person marks each **Pass** or **Fail** (with an optional reason) against a six-point checklist, and the page then shows **"human-checked n/10"** and how often the person and the automatic checks judged a call the same way.
+
+- **The app never fills in a mark.** A mark exists only if a person saved it, so a fresh install says `human-checked 0/10`. This README states no count: the live page is the source of truth.
+- **Frozen copies.** A draw stores the transcripts as they were read (`transcript_reviews`, migration 008), so a later `npm run eval` cannot change what was marked. A new draw starts a new set; older sets are kept.
+- **The page says which agent wrote the calls.** Its button draws with the scripted bot (instant, no key). For the AI agent, after the keys are set: `AI_MODE=live npm run review:draw -- llm` (ten live Gemini calls, too many for a 30-second serverless function).
+- **Only the owner can write marks on a deployment.** With `DEMO_PASSCODE` set a visitor can read but not mark; without it a deployed copy is read-only. Locally it is open.
+- Ten calls is a spot-check, not a statistic, and the borrowers are simulated.
+
 ## How it works
 ```mermaid
 flowchart LR
@@ -177,6 +186,7 @@ npm run setup:keys     # Gemini → Neon → (optional) Slack/Telegram/email/Wha
 npm run send:test -- slack|telegram|email|whatsapp|langfuse   # one live test message to yourself (langfuse: checks the keys, then sends one test trace)
 npm run bolna:setup    # after deploy: creates the India + UAE Bolna agents pointing at your URL
 AI_MODE=live npm run eval   # adds the AI-agent arena rows
+AI_MODE=live npm run review:draw -- llm   # ten AI-agent calls for the hand-check; then mark them at /evals/review
 ```
 
 ## Fair-collection references
