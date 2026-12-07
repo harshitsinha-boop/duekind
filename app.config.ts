@@ -6,7 +6,7 @@ export const ESCALATION_CHANNEL = '#collections-escalations';
 export const APP = {
   name: 'DueKind',
   tagline: 'A polite, multilingual voice agent that collects overdue payments in India and the UAE – and never breaks the rules.',
-  repoUrl: 'https://github.com/YOUR-USER/duekind',
+  repoUrl: 'https://github.com/harshitsinha-boop/duekind',
   problem: 'Lenders chase thousands of overdue borrowers by phone. Calls are slow, scripts are rigid, and one rude or careless call can mean a regulator complaint.',
   agent: 'DueKind picks who to call first, calls in the borrower’s language (English, Hinglish, Hindi, Arabic), verifies identity, negotiates a plan inside policy, and hands hardship cases to a human.',
   dataNote: {

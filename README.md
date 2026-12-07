@@ -1,5 +1,5 @@
 # DueKind
-[![CI](https://github.com/YOUR-USER/duekind/actions/workflows/ci.yml/badge.svg)](https://github.com/YOUR-USER/duekind/actions/workflows/ci.yml)
+[![CI](https://github.com/harshitsinha-boop/duekind/actions/workflows/ci.yml/badge.svg)](https://github.com/harshitsinha-boop/duekind/actions/workflows/ci.yml)
 > A polite, multilingual voice agent that collects overdue payments in India 🇮🇳 and the UAE 🇦🇪 – and never breaks the rules.
 
 **Live demo:** _add after deploy_ · **Demo video:** _add_ · **Part of:** [Harshit's portfolio](#)
