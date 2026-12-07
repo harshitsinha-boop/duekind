@@ -138,7 +138,11 @@ export function agentPayload(market: Market, appUrl: string, token: string) {
           tools_config: {
             llm_agent: { agent_type: 'simple_llm_agent', agent_flow_type: 'streaming', llm_config: { provider: 'openai', model: process.env.BOLNA_LLM_MODEL || 'gpt-5.4-mini', max_tokens: 150, temperature: 1 } },
             synthesizer: { provider: 'elevenlabs', provider_config: { voice: 'Angelica', voice_id: 'IkSv4tkouLJ6kYsQA7XD', model: 'eleven_turbo_v2_5' }, stream: true, buffer_size: 250, audio_format: 'wav' },
-            transcriber: { provider: 'deepgram', model: 'nova-3', language: market === 'AE' ? 'en' : 'multi', stream: true, encoding: 'linear16', sampling_rate: 16000, endpointing: 250 },
+            // Bolna validates model + language as a pair; Deepgram nova-3 has no "multi". India: Sarvam (built for Hindi, copes with
+            // Indian English). UAE: Deepgram English. Bolna lists no Arabic, so Arabic calls are browser-demo only.
+            transcriber: market === 'AE'
+              ? { provider: 'deepgram', model: 'nova-3', language: 'en', stream: true, encoding: 'linear16', sampling_rate: 16000, endpointing: 250 }
+              : { provider: 'sarvam', model: 'saaras:v4', language: 'hi', stream: true, encoding: 'linear16', sampling_rate: 16000, endpointing: 250 },
             input: { provider: 'plivo', format: 'wav' },
             output: { provider: 'plivo', format: 'wav' },
             api_tools: { tools, tools_params: { verify_identity: params('verify_identity', ['account_id', 'birth_year']), check_offer: params('check_offer', ['account_id', 'first_payment', 'installments', 'discount_pct']), log_promise: params('log_promise', ['account_id', 'amount', 'date', 'method']), escalate: params('escalate', ['account_id', 'reason']) } },
