@@ -9,5 +9,7 @@ export default defineConfig({
     environment: 'node',
     env: { DB_MODE: 'pglite', PGLITE_DIR: 'memory://', AI_MODE: 'mock' },
     testTimeout: 30000,
+    // Every test file boots its own in-memory Postgres (PGlite) in a beforeAll hook; on a busy machine that exceeds the 10 s default.
+    hookTimeout: 60000,
   },
 });

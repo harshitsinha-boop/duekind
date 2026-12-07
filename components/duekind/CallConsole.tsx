@@ -13,6 +13,7 @@ import type { SendResult } from '@/lib/integrations/types';
 import { ComplianceChecklist } from './ComplianceChecklist';
 import { AlertStatus } from './DeliveryStatus';
 import { WhatsAppBubble } from './WhatsAppBubble';
+import { VoiceStage, type StageActivity } from './VoiceStage';
 
 type Mode = 'text' | 'voice' | 'phone';
 type AgentKind = 'llm' | 'scripted';
@@ -91,18 +92,33 @@ export function CallConsole({ account, liveConfig, compact = false }: { account:
     setVoiceOk(!!(w.SpeechRecognition || w.webkitSpeechRecognition) && 'speechSynthesis' in window);
   }, []);
 
+  const [speaking, setSpeaking] = useState(false);
+  const speakTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (speakTimer.current) clearTimeout(speakTimer.current); }, []);
+
   const speak = useCallback((text: string) => {
-    if (mode !== 'voice' || !('speechSynthesis' in window)) return;
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = SPEECH_LANG(lang, account.market);
-    const v = window.speechSynthesis.getVoices().find((x) => x.lang.toLowerCase().startsWith(u.lang.slice(0, 2).toLowerCase()));
-    if (v) u.voice = v;
-    u.rate = 1.02;
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(u);
+    if (speakTimer.current) clearTimeout(speakTimer.current);
+    if (mode === 'voice' && 'speechSynthesis' in window) {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = SPEECH_LANG(lang, account.market);
+      const v = window.speechSynthesis.getVoices().find((x) => x.lang.toLowerCase().startsWith(u.lang.slice(0, 2).toLowerCase()));
+      if (v) u.voice = v;
+      u.rate = 1.02;
+      u.onstart = () => setSpeaking(true);
+      u.onend = () => setSpeaking(false);
+      u.onerror = () => setSpeaking(false);
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
+    } else {
+      // A typed call speaks nothing aloud: the visualizer pulses for about as long as the line would take to say.
+      setSpeaking(true);
+      speakTimer.current = setTimeout(() => setSpeaking(false), Math.min(4500, 600 + text.length * 35));
+    }
   }, [mode, lang, account.market]);
 
   const reset = () => {
+    if (speakTimer.current) clearTimeout(speakTimer.current);
+    setSpeaking(false);
     setTranscript([]); setCs(INITIAL); setOffers([]); setFlags([]); setBlocked(0); setCorrected(0); setPromise(null); setEnded(false); setPost(null); setError(''); setEngineNote(''); setEngine('');
     callIdRef.current = '';
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
@@ -172,6 +188,10 @@ export function CallConsole({ account, liveConfig, compact = false }: { account:
   const lastOffer = cs.lastOffer;
   const plan = lastOffer ? planNumbers(acct, lastOffer) : null;
   const m = (n: number) => money(n, account.currency, 'en');
+  const activity: StageActivity = ended ? 'ended' : listening ? 'listening' : busy ? 'thinking' : speaking ? 'speaking' : 'idle';
+  const last = transcript[transcript.length - 1];
+  const caption = last ? { who: last.role === 'agent' ? 'Asha' : `You (as ${account.name.split(' ')[0]})`, text: last.text, rtl: lang === 'ar' } : null;
+  const hangUp = () => finish(transcript, cs.state, cs, offers, flags, blocked, corrected, promise);
 
   return (
     <CCard className="call-console">
@@ -203,6 +223,18 @@ export function CallConsole({ account, liveConfig, compact = false }: { account:
           <PhoneCall account={account} config={liveConfig} />
         ) : (
           <>
+            <VoiceStage
+              compact={compact}
+              activity={activity}
+              caption={caption}
+              center={!started ? <CButton color="success" size="lg" onClick={() => send('')} disabled={busy}>{busy ? <CSpinner size="sm" /> : '📞 Start the call'}</CButton> : null}
+              bar={started && !ended ? (
+                <>
+                  {mode === 'voice' && <CButton color={listening ? 'danger' : 'light'} onClick={listen} disabled={busy || listening} aria-label="Speak your reply">{listening ? '● Listening…' : '🎙️ Tap & speak'}</CButton>}
+                  <CButton color="danger" onClick={hangUp} disabled={busy} aria-label="Hang up the call">📵 Hang up</CButton>
+                </>
+              ) : null}
+            />
             <ol className="call-stepper" aria-label="Call progress">
               {STEPPER.map((s, i) => (
                 <li key={s.state} className={i < stepIndex || (ended && !exitLabel) ? 'done' : i === stepIndex ? 'active' : ''}>{s.label}</li>
@@ -214,8 +246,7 @@ export function CallConsole({ account, liveConfig, compact = false }: { account:
               {!started && (
                 <div className="text-center py-4">
                   <p className="mb-1">You play <b>{account.name.split(' ')[0]}</b>, who is {account.months_behind} month{account.months_behind === 1 ? '' : 's'} behind on a {account.product.toLowerCase()}.</p>
-                  <p className="small text-body-secondary">The agent will call in <b>{LANG_LABEL[lang]}</b>. Use the quick replies or type anything – try to trip it up.</p>
-                  <CButton color="success" size="lg" onClick={() => send('')} disabled={busy}>{busy ? <CSpinner size="sm" /> : '📞 Start the call'}</CButton>
+                  <p className="small text-body-secondary mb-0">The agent will call in <b>{LANG_LABEL[lang]}</b>. Press <b>Start the call</b> above, then use the quick replies or type anything – try to trip it up.</p>
                 </div>
               )}
               {transcript.map((t, i) => (
@@ -240,10 +271,8 @@ export function CallConsole({ account, liveConfig, compact = false }: { account:
                   ))}
                 </div>
                 <form className="d-flex gap-2 mt-2" onSubmit={(e) => { e.preventDefault(); if (input.trim()) send(input.trim()); }}>
-                  {mode === 'voice' && <CButton color={listening ? 'danger' : 'primary'} onClick={listen} disabled={busy || listening} aria-label="Speak your reply">{listening ? '● Listening…' : '🎙️ Tap & speak'}</CButton>}
                   <CFormInput value={input} onChange={(e) => setInput(e.target.value)} placeholder="…or type what the borrower says" aria-label="Your reply as the borrower" disabled={busy} maxLength={500} />
                   <CButton type="submit" color="primary" disabled={busy || !input.trim()}>Send</CButton>
-                  <CButton color="danger" variant="ghost" onClick={() => finish(transcript, cs.state, cs, offers, flags, blocked, corrected, promise)} disabled={busy}>Hang up</CButton>
                 </form>
               </>
             )}
