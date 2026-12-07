@@ -2,7 +2,7 @@
 [![CI](https://github.com/harshitsinha-boop/duekind/actions/workflows/ci.yml/badge.svg)](https://github.com/harshitsinha-boop/duekind/actions/workflows/ci.yml)
 > A polite, multilingual voice agent that collects overdue payments in India 🇮🇳 and the UAE 🇦🇪 – and never breaks the rules.
 
-**Live demo:** _add after deploy_ · **Demo video:** _add_ · **Part of:** [Harshit's portfolio](#)
+**Live demo:** [duekind.vercel.app](https://duekind.vercel.app) · **Demo video:** _add_ · **Part of:** [Harshit's portfolio](#)
 
 ![DueKind call screen](docs/screenshot-call.png)
 
