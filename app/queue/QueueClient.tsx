@@ -7,6 +7,7 @@ import { Explain } from '@/components/ExplainTooltip';
 import { StatusPill, riskTone } from '@/components/StatusPill';
 import { WhyPanel } from '@/components/WhyPanel';
 import { money } from '@/lib/duekind/text';
+import { PageHeader } from '@/components/PageHeader';
 
 export interface QueueRow {
   rank: number; id: string; name: string; market: 'IN' | 'AE'; language: string; product: string; currency: 'INR' | 'AED'; amount_due: number; amount_due_inr: number;
@@ -34,8 +35,7 @@ export function QueueClient({ rows, total }: { rows: QueueRow[]; total: number }
   ];
   return (
     <>
-      <h1 className="h3">Today’s call queue</h1>
-      <p className="text-body-secondary">Everyone who is overdue right now, ranked so the first calls reach the most recoverable money. Showing the top {rows.length} of {total.toLocaleString('en-IN')}. Click <b>📞 Call</b> to play the borrower.</p>
+      <PageHeader eyebrow="Step 1 · Who to call first" title={<>Today’s call queue</>}>Everyone who is overdue right now, ranked so the first calls reach the most recoverable money. Showing the top {rows.length} of {total.toLocaleString('en-IN')}. Click <b>📞 Call</b> to play the borrower.</PageHeader>
       <CCard><CCardBody>
         <DataTable columns={columns} rows={rows} rowKey={(r) => r.id} pageSize={15} filter={{ label: 'strategies', value: (r) => r.strategy }} defaultSort={{ key: 'rank', dir: 'asc' }} />
       </CCardBody></CCard>

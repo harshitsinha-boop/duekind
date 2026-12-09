@@ -7,6 +7,7 @@ import { aiBudget, aiCallsToday, aiMode } from '@/lib/ai';
 import { IntegrationsCard } from '@/components/IntegrationsCard';
 import { dbMode } from '@/lib/db';
 import { COMPLIANCE } from '@/lib/duekind/compliance';
+import { PageHeader } from '@/components/PageHeader';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'How it works' };
@@ -45,8 +46,7 @@ export default async function HowItWorks() {
   const used = await aiCallsToday();
   return (
     <>
-      <h1 className="h3">How it works</h1>
-      <p className="text-body-secondary">The 2-minute engineering tour. Running now with database <b>{dbMode()}</b> and AI mode <b>{aiMode()}</b>.</p>
+      <PageHeader eyebrow="Under the hood" title={<>How it works</>}>The 2-minute engineering tour. Running now with database <b>{dbMode()}</b> and AI mode <b>{aiMode()}</b>.</PageHeader>
 
       <CCard className="mb-4"><CCardBody>
         <h2 className="h5">Architecture & data flow</h2>

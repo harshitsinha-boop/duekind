@@ -5,6 +5,7 @@ import type { CallRow } from '@/lib/duekind/calls';
 import { ComplianceChecklist } from '@/components/duekind/ComplianceChecklist';
 import { WhatsAppBubble } from '@/components/duekind/WhatsAppBubble';
 import { AlertStatus, WhatsAppStatus } from '@/components/duekind/DeliveryStatus';
+import { PageHeader } from '@/components/PageHeader';
 
 const OUT: Record<string, string> = { promise: 'Promise to pay', callback: 'Callback', hardship: 'Human hand-off', dispute: 'Dispute logged', wrong_person: 'Polite exit', dnc: 'Do-not-call', no_resolution: 'No agreement' };
 const SRC: Record<string, string> = { bolna: '📞 Phone (Bolna)', live: '🖥️ Browser demo', arena: '🎭 Arena' };
@@ -18,8 +19,7 @@ export function CallsClient({ calls, openId }: { calls: CallRow[]; openId?: stri
   const rows = useMemo(() => calls.filter((c) => src === 'all' ? c.source !== 'arena' : c.source === src), [calls, src]);
   return (
     <>
-      <h1 className="h3">Call recordings</h1>
-      <p className="text-body-secondary">Every finished call: phone calls placed through Bolna (with audio), calls people made on this site, and arena runs. Open one to read the transcript, the guard’s notes and the WhatsApp follow-up.</p>
+      <PageHeader eyebrow="Call history" title={<>Call recordings</>}>Every finished call: phone calls placed through Bolna (with audio), calls people made on this site, and arena runs. Open one to read the transcript, the guard’s notes and the WhatsApp follow-up.</PageHeader>
       <CButtonGroup size="sm" className="mb-3">
         {(['all', 'bolna', 'live', 'arena'] as const).map((s) => <CButton key={s} color="primary" variant={src === s ? undefined : 'outline'} onClick={() => setSrc(s)}>{s === 'all' ? 'Phone + browser' : SRC[s]}</CButton>)}
       </CButtonGroup>

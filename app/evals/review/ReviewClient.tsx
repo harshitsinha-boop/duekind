@@ -6,6 +6,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { Explain } from '@/components/ExplainTooltip';
 import { StatusPill } from '@/components/StatusPill';
 import { engineLabel, NOTE_MAX, PASS_MEANS, reviewSummary, type ReviewItem, type Verdict } from '@/lib/duekind/review-format';
+import { PageHeader } from '@/components/PageHeader';
 
 const LANG: Record<string, string> = { en: 'English', hinglish: 'Hinglish', hi: 'Hindi', ar: 'Arabic' };
 
@@ -49,8 +50,7 @@ export function ReviewClient({ initial, needsPasscode, locked }: { initial: Revi
   return (
     <>
       <p className="small mb-1"><Link href="/evals">← Evals</Link></p>
-      <h1 className="h3">Hand-check: ten calls, read by a person <Explain term="human check" iconOnly /></h1>
-      <p className="text-body-secondary">The automatic checks can say that a reply broke a rule. They can’t say whether a call felt right. So a person reads ten calls, one for each kind of borrower, and marks each <b>Pass</b> or <b>Fail</b>.</p>
+      <PageHeader eyebrow="Human review" title={<>Hand-check: ten calls, read by a person <Explain term="human check" iconOnly /></>}>The automatic checks can say that a reply broke a rule. They can’t say whether a call felt right. So a person reads ten calls, one for each kind of borrower, and marks each <b>Pass</b> or <b>Fail</b>.</PageHeader>
 
       <CCard className="mb-3"><CCardBody>
         <div className="d-flex flex-wrap align-items-center gap-3">

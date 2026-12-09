@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { CAlert, CBadge, CButton, CCard, CCardBody, CCardHeader, CCol, CFormSelect, CRow, CSpinner, CTable, CTableBody, CTableDataCell, CTableHead, CTableHeaderCell, CTableRow } from '@coreui/react';
 import { Explain } from '@/components/ExplainTooltip';
 import type { Turn } from '@/lib/duekind/types';
+import { PageHeader } from '@/components/PageHeader';
 
 export interface MatrixCell { persona: string; agent: string; n: number; correct: number; violations: number }
 interface P { id: string; label: string; blurb: string; expected: string[]; curveball: boolean }
@@ -33,8 +34,7 @@ export function ArenaClient({ personas, accounts, matrix, live }: { personas: P[
 
   return (
     <>
-      <h1 className="h3">Arena: AI agent vs scripted bot</h1>
-      <p className="text-body-secondary">Ten simulated borrowers, each with a different situation. Both agents call the same person; the server-side <Explain term="guard">guard</Explain> watches both. Pick a borrower and press <b>Run both</b>.</p>
+      <PageHeader eyebrow="Head-to-head test" title={<>Arena: AI agent vs scripted bot</>}>Ten simulated borrowers, each with a different situation. Both agents call the same person; the server-side <Explain term="guard">guard</Explain> watches both. Pick a borrower and press <b>Run both</b>.</PageHeader>
       {!live && <CAlert color="info" className="small">This deployment has no Gemini key, so the “AI agent” column falls back to the scripted engine (marked <code>scripted-fallback</code>). The official AI results appear in the table below after a live eval run.</CAlert>}
 
       <CRow className="g-3 mb-3">

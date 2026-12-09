@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { useSendToast } from '@/components/OutboxToast';
 import { BriefCard } from '@/components/duekind/BriefCard';
 import type { StoredBrief } from '@/lib/duekind/brief';
+import { PageHeader } from '@/components/PageHeader';
 
 interface JobInfo { id: string; title: string; description: string; scheduleHuman: string; cron: string }
 
@@ -45,8 +46,7 @@ export function AutomationsClient({ jobs, runs, outbox, brief, liveSending }: { 
 
   return (
     <>
-      <h1 className="h3">Automations</h1>
-      <p className="text-body-secondary">Agent jobs that run on a timer, and every message they send. Without keys, messages are <b>mocked</b>: written to the Outbox below as “would have sent…”. Add keys and the same code really sends.</p>
+      <PageHeader eyebrow="Runs on a timer" title={<>Automations</>}>Agent jobs that run on a timer, and every message they send. Without keys, messages are <b>mocked</b>: written to the Outbox below as “would have sent…”. Add keys and the same code really sends.</PageHeader>
 
       <CRow className="g-3 mb-4">
         {jobs.map((j) => {
