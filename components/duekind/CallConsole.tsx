@@ -227,7 +227,7 @@ export function CallConsole({ account, liveConfig, compact = false }: { account:
               compact={compact}
               activity={activity}
               caption={caption}
-              center={!started ? <CButton color="success" size="lg" onClick={() => send('')} disabled={busy}>{busy ? <CSpinner size="sm" /> : '📞 Start the call'}</CButton> : null}
+              center={!started ? <CButton color="primary" size="lg" onClick={() => send('')} disabled={busy}>{busy ? <CSpinner size="sm" /> : '📞 Start the call'}</CButton> : null}
               bar={started && !ended ? (
                 <>
                   {mode === 'voice' && <CButton color={listening ? 'danger' : 'light'} onClick={listen} disabled={busy || listening} aria-label="Speak your reply">{listening ? '● Listening…' : '🎙️ Tap & speak'}</CButton>}
@@ -373,7 +373,7 @@ function PhoneCall({ account, config }: { account: AccountRow; config?: { config
       <CRow className="g-2 align-items-end">
         <CCol sm={5}><label className="form-label small" htmlFor="ph">Your phone (international format)</label><CFormInput id="ph" value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^\d+]/g, ''))} /></CCol>
         <CCol sm={4}><label className="form-label small" htmlFor="pc">Demo passcode</label><CFormInput id="pc" type="password" value={pass} onChange={(e) => setPass(e.target.value)} /></CCol>
-        <CCol sm={3}><CButton color="success" className="w-100" onClick={start} disabled={!consent || !pass || status === 'starting' || (!!status && !['completed', 'failed', 'no-answer', 'busy', 'error', 'canceled', 'stopped', 'balance-low'].includes(status))}>📞 Call me</CButton></CCol>
+        <CCol sm={3}><CButton color="primary" className="w-100" onClick={start} disabled={!consent || !pass || status === 'starting' || (!!status && !['completed', 'failed', 'no-answer', 'busy', 'error', 'canceled', 'stopped', 'balance-low'].includes(status))}>📞 Call me</CButton></CCol>
       </CRow>
       <CFormCheck className="mt-2 small" id="consent" checked={consent} onChange={(e) => setConsent(e.target.checked)} label="This is my own number and I agree to receive one AI demo call that may be recorded." />
       {err && <CAlert color="danger" className="py-2 small mt-2">{err}</CAlert>}

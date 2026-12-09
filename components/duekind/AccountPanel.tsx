@@ -5,6 +5,7 @@ import { ChartCard } from '@/components/ChartCard';
 import { Explain } from '@/components/ExplainTooltip';
 import { StatusPill, riskTone } from '@/components/StatusPill';
 import { WhyPanel } from '@/components/WhyPanel';
+import { CHART_GOOD, CHART_MUTED } from '@/lib/palette';
 import { money } from '@/lib/duekind/text';
 import type { AccountRow } from '@/lib/duekind/types';
 
@@ -45,8 +46,8 @@ export function AccountPanel({ a, history, window: w }: { a: AccountRow; history
         </CCardBody>
       </CCard>
       {history.length > 0 && (
-        <ChartCard title="Last 6 months: bill vs paid" subtitle="Real repayment history from the dataset" height={180}
-          data={{ labels, datasets: [{ label: 'Bill', data: history.map((h) => h.bill), backgroundColor: '#9da5b1' }, { label: 'Paid', data: history.map((h) => h.paid), backgroundColor: '#2eb85c' }] }}
+        <ChartCard fill={false} title="Last 6 months: bill vs paid" subtitle="Real repayment history from the dataset" height={180}
+          data={{ labels, datasets: [{ label: 'Bill', data: history.map((h) => h.bill), backgroundColor: CHART_MUTED }, { label: 'Paid', data: history.map((h) => h.paid), backgroundColor: CHART_GOOD }] }}
           options={{ plugins: { legend: { display: true } } }} />
       )}
       <WhyPanel open={why} onClose={() => setWhy(false)} title={a.name} value={`Risk ${a.risk_score.toFixed(0)} / 100`} drivers={[a.driver_1, a.driver_2, a.driver_3]}

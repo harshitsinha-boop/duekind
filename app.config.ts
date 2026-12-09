@@ -5,6 +5,8 @@ export const ESCALATION_CHANNEL = '#collections-escalations';
 
 export const APP = {
   name: 'DueKind',
+  /** Big line on the home hero. */
+  headline: 'Collect overdue payments kindly, in the borrower’s own language.',
   tagline: 'A polite, multilingual voice agent that collects overdue payments in India and the UAE – and never breaks the rules.',
   repoUrl: 'https://github.com/harshitsinha-boop/duekind',
   problem: 'Lenders chase thousands of overdue borrowers by phone. Calls are slow, scripts are rigid, and one rude or careless call can mean a regulator complaint.',
@@ -17,9 +19,9 @@ export const APP = {
   },
   nav: [
     { href: '/', label: 'Home', icon: 'cilHome' },
-    { href: '/queue', label: 'Today’s call queue', icon: 'cilList' },
-    { href: '/arena', label: 'Arena (AI vs script)', icon: 'cilGraph' },
-    { href: '/calls', label: 'Call recordings', icon: 'cilMediaPlay' },
+    { href: '/queue', label: 'Call queue', icon: 'cilList' },
+    { href: '/arena', label: 'Arena', icon: 'cilGraph' },
+    { href: '/calls', label: 'Recordings', icon: 'cilMediaPlay' },
     { href: '/how-it-works', label: 'How it works', icon: 'cilLightbulb' },
     { href: '/automations', label: 'Automations', icon: 'cilBolt' },
     { href: '/evals', label: 'Evals', icon: 'cilChartLine' },

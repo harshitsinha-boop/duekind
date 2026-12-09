@@ -28,7 +28,7 @@ export function QueueClient({ rows, total }: { rows: QueueRow[]; total: number }
     { key: 'act', header: '', sortable: false, value: () => '', render: (r) => (
       <span className="d-flex gap-1 justify-content-end">
         <CButton size="sm" color="secondary" variant="outline" onClick={() => setWhy(r)}>Why?</CButton>
-        <Link className="btn btn-sm btn-success" href={`/call/${r.id}`}>📞 Call</Link>
+        <Link className="btn btn-sm btn-primary" href={`/call/${r.id}`}>📞 Call</Link>
       </span>
     ) },
   ];

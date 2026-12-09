@@ -2,25 +2,28 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { CButton, CContainer, CFooter, CHeader, CHeaderNav, CHeaderToggler, CSidebar, CSidebarBrand, CSidebarHeader, CSidebarNav } from '@coreui/react';
-import CIcon from '@coreui/icons-react';
-import * as icons from '@coreui/icons';
 import { APP } from '@/app.config';
+import { DataNoteBanner } from './DataNoteBanner';
 import { GuidedTour, startTour } from './GuidedTour';
 import { ToastProvider } from './OutboxToast';
 
 const THEME_KEY = 'coreui-theme';
+const isActive = (path: string, href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(href + '/'));
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const [open, setOpen] = useState(true);
+  const [menu, setMenu] = useState(false);
   const [dark, setDark] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
 
+  useEffect(() => { setDark(document.documentElement.getAttribute('data-coreui-theme') === 'dark'); }, []);
+  useEffect(() => { setMenu(false); }, [pathname]);
   useEffect(() => {
-    setDark(document.documentElement.getAttribute('data-coreui-theme') === 'dark');
-    if (window.innerWidth < 992) setOpen(false);
+    const on = () => setScrolled(window.scrollY > 4);
+    on();
+    window.addEventListener('scroll', on, { passive: true });
+    return () => window.removeEventListener('scroll', on);
   }, []);
-  useEffect(() => { if (window.innerWidth < 992) setOpen(false); }, [pathname]);
 
   const toggleTheme = () => {
     const next = dark ? 'light' : 'dark';
@@ -33,47 +36,68 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <ToastProvider>
       <a href="#main" className="skip-link">Skip to content</a>
-      <CSidebar className="border-end" colorScheme="dark" position="fixed" visible={open} onVisibleChange={setOpen}>
-        <CSidebarHeader className="border-bottom">
-          <CSidebarBrand as={Link} href="/" className="fw-bold">{APP.name}</CSidebarBrand>
-        </CSidebarHeader>
-        <CSidebarNav>
-          {APP.nav.map((n) => (
-            <li className="nav-item" key={n.href}>
-              <Link href={n.href} className={`nav-link${pathname === n.href ? ' active' : ''}`} data-tour={n.href === '/how-it-works' ? 'nav-how' : undefined}>
-                <CIcon customClassName="nav-icon" icon={(icons as any)[n.icon]} />
-                {n.label}
-              </Link>
-            </li>
-          ))}
-        </CSidebarNav>
-        <div className="p-3 small text-white-50 border-top">{APP.tagline}</div>
-      </CSidebar>
+      <DataNoteBanner />
+      <header className={`sh-header${scrolled ? ' scrolled' : ''}`}>
+        <div className="sh-page">
+          <div className="bar">
+            <Link href="/" className="sh-brand" aria-label={`${APP.name} home`}><span className="sh-mark" aria-hidden="true" />{APP.name}</Link>
+            <nav aria-label="Main"><ul className="sh-nav">
+              {APP.nav.map((n) => (
+                <li key={n.href}>
+                  <Link href={n.href} className={isActive(pathname, n.href) ? 'active' : undefined} aria-current={isActive(pathname, n.href) ? 'page' : undefined} data-tour={n.href === '/how-it-works' ? 'nav-how' : undefined}>{n.label}</Link>
+                </li>
+              ))}
+            </ul></nav>
+            <div className="sh-actions">
+              <a className="btn btn-sm btn-outline-secondary d-none d-xxl-inline-flex" href={portUrl} {...(portUrl === '#' ? { title: 'Portfolio hub link coming soon' } : { target: '_blank', rel: 'noreferrer' })}>Part of Harshit&apos;s Port ↗</a>
+              <button type="button" className="btn btn-sm btn-secondary sh-hide-sm" onClick={startTour}>▶ 60-second tour</button>
+              <button type="button" className="btn btn-sm btn-link text-decoration-none" style={{ color: 'var(--sh-text)' }} onClick={toggleTheme} aria-label="Toggle light or dark mode">{dark ? '☀ Light' : '🌙 Dark'}</button>
+              <button type="button" className="sh-burger" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-controls="sh-mobile" aria-label="Toggle navigation">{menu ? '✕' : '☰'}</button>
+            </div>
+          </div>
+        </div>
+        {menu && (
+          <nav id="sh-mobile" className="sh-mobile" aria-label="Mobile"><div className="sh-page"><ul>
+            {APP.nav.map((n) => <li key={n.href}><Link href={n.href} className={isActive(pathname, n.href) ? 'active' : undefined}>{n.label}</Link></li>)}
+            <li><button type="button" className="btn btn-secondary mt-3 w-100" onClick={() => { setMenu(false); startTour(); }}>▶ 60-second tour</button></li>
+          </ul></div></nav>
+        )}
+      </header>
 
-      <div className="wrapper d-flex flex-column min-vh-100">
-        <CHeader position="sticky" className="mb-4 p-0">
-          <CContainer fluid className="border-bottom px-4">
-            <CHeaderToggler onClick={() => setOpen(!open)} style={{ marginInlineStart: '-14px' }} aria-label="Toggle navigation">
-              <CIcon icon={icons.cilMenu} size="lg" />
-            </CHeaderToggler>
-            <CHeaderNav className="ms-auto gap-2 align-items-center">
-              <a className="btn btn-sm btn-outline-primary d-none d-sm-inline-flex" href={portUrl} {...(portUrl === '#' ? { title: 'Portfolio hub link coming soon' } : { target: '_blank', rel: 'noreferrer' })}>Part of Harshit&apos;s Port ↗</a>
-              <CButton color="primary" size="sm" onClick={startTour}>▶ 60-second tour</CButton>
-              <CButton color="secondary" variant="outline" size="sm" onClick={toggleTheme} aria-label="Toggle light or dark mode">{dark ? '☀ Light' : '🌙 Dark'}</CButton>
-            </CHeaderNav>
-          </CContainer>
-        </CHeader>
-        <main id="main" className="body flex-grow-1">
-          <CContainer lg className="px-4 pb-4">{children}</CContainer>
-        </main>
-        <CFooter className="px-4 d-flex flex-wrap justify-content-between gap-2">
-          <span>Built on free tiers: <b>Vercel · Neon · Gemini · GitHub</b></span>
-          <span>
-            <a href={APP.repoUrl} target="_blank" rel="noreferrer">View source on GitHub ↗</a> · UI by{' '}
-            <a href="https://coreui.io" target="_blank" rel="noreferrer">CoreUI</a> (MIT)
-          </span>
-        </CFooter>
-      </div>
+      <main id="main" className="sh-main">
+        <div className="sh-page">{children}</div>
+      </main>
+
+      <footer className="sh-footer">
+        <div className="sh-page">
+          <div className="row g-5">
+            <div className="col-lg-5">
+              <div className="brand">{APP.name}</div>
+              <p className="mt-2 mb-0">{APP.tagline}</p>
+              <span className="free-tier">Built on free tiers: <b>Vercel · Neon · Gemini · GitHub</b></span>
+            </div>
+            <div className="col-6 col-lg-2 offset-lg-1">
+              <h2>Product</h2>
+              <ul>{APP.nav.slice(0, 4).map((n) => <li key={n.href}><Link href={n.href}>{n.label}</Link></li>)}</ul>
+            </div>
+            <div className="col-6 col-lg-2">
+              <h2>Under the hood</h2>
+              <ul>{APP.nav.slice(4).map((n) => <li key={n.href}><Link href={n.href}>{n.label}</Link></li>)}<li><Link href="/evals/review">Hand review</Link></li></ul>
+            </div>
+            <div className="col-6 col-lg-2">
+              <h2>Source</h2>
+              <ul>
+                <li><a href={APP.repoUrl} target="_blank" rel="noreferrer">View on GitHub ↗</a></li>
+                <li><a href="https://coreui.io" target="_blank" rel="noreferrer">CoreUI (MIT) ↗</a></li>
+              </ul>
+            </div>
+          </div>
+          <div className="legal">
+            <span>Portfolio demo with simulated borrowers. Not a real lender, and no real borrower is ever called.</span>
+            <span>Visual style inspired by Superhuman&apos;s editorial design; not affiliated with Superhuman.</span>
+          </div>
+        </div>
+      </footer>
       <GuidedTour />
     </ToastProvider>
   );

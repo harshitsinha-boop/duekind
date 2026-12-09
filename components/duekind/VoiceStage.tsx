@@ -9,7 +9,9 @@ import { useEffect, useRef, type MutableRefObject, type ReactNode } from 'react'
 export type StageActivity = 'idle' | 'thinking' | 'speaking' | 'listening' | 'ended';
 
 const LABEL: Record<StageActivity, string> = { idle: 'Ready', thinking: 'Asha is thinking', speaking: 'Asha is speaking', listening: 'Listening to you', ended: 'Call ended' };
-const PALETTE: [number, number, number][] = [[99, 102, 241], [168, 85, 247], [34, 211, 238], [244, 114, 182], [59, 130, 246]];
+/** Glowing blobs on the dark ground, soft pastel washes on the light one (same golden-hour palette as the rest of the app). */
+const PALETTE_DARK: [number, number, number][] = [[99, 102, 241], [168, 85, 247], [34, 211, 238], [244, 114, 182], [59, 130, 246]];
+const PALETTE_LIGHT: [number, number, number][] = [[150, 118, 222], [212, 199, 255], [255, 186, 140], [246, 150, 170], [120, 200, 215]];
 
 /** The microphone's loudness (0 to 1) while `active`. Falls back to 0, and the visualizer then uses a gentle synthetic wave. */
 function useMicLevel(active: boolean): MutableRefObject<number> {
@@ -65,15 +67,16 @@ function Plasma({ activity, level }: { activity: StageActivity; level: MutableRe
         : a === 'ended' ? 0.06 : 0.14 + 0.04 * Math.sin(t * 1.4);
       amp += (target - amp) * (reduce ? 1 : 0.08);
       g.clearRect(0, 0, w, h);
-      g.globalCompositeOperation = 'lighter';
+      const dark = document.documentElement.getAttribute('data-coreui-theme') === 'dark';
+      g.globalCompositeOperation = dark ? 'lighter' : 'source-over';
       const base = Math.min(w, h) * 0.5;
-      PALETTE.forEach(([r, gr, b], i) => {
+      (dark ? PALETTE_DARK : PALETTE_LIGHT).forEach(([r, gr, b], i) => {
         const sp = 0.35 + i * 0.13;
         const x = w / 2 + Math.cos(t * sp + i * 1.7) * w * (0.12 + 0.2 * amp);
         const y = h / 2 + Math.sin(t * sp * 1.3 + i * 2.3) * h * (0.1 + 0.16 * amp);
         const rad = base * (0.55 + amp * 0.95);
         const grad = g.createRadialGradient(x, y, 0, x, y, rad);
-        grad.addColorStop(0, `rgba(${r},${gr},${b},${0.5 + amp * 0.3})`);
+        grad.addColorStop(0, `rgba(${r},${gr},${b},${dark ? 0.5 + amp * 0.3 : 0.34 + amp * 0.26})`);
         grad.addColorStop(1, `rgba(${r},${gr},${b},0)`);
         g.fillStyle = grad; g.fillRect(0, 0, w, h);
       });

@@ -193,6 +193,6 @@ AI_MODE=live npm run review:draw -- llm   # ten AI-agent calls for the hand-chec
 Rules are written in the spirit of RBI's guidance on recovery agents / Fair Practices Code (India) and CBUAE consumer-protection standards (UAE). Demo only – not legal advice.
 
 ## Credits
-UI: [CoreUI](https://coreui.io) (MIT). Charts: Chart.js. Tour: driver.js. Diagrams: Mermaid. DB: PGlite, Neon. AI: Google Gemini. Voice: Bolna. Data: UCI Machine Learning Repository (CC BY 4.0).
+UI: [CoreUI](https://coreui.io) (MIT), restyled in `app/superhuman.css` after the editorial look of Superhuman's website (warm parchment canvas, one wine action colour, violet links, lilac secondary, Inter standing in for their custom typeface; inspired by, not affiliated with, Superhuman). Charts: Chart.js. Tour: driver.js. Diagrams: Mermaid. DB: PGlite, Neon. AI: Google Gemini. Voice: Bolna. Data: UCI Machine Learning Repository (CC BY 4.0).
 
 MIT licensed – see [LICENSE](LICENSE).

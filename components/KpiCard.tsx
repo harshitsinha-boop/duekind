@@ -16,10 +16,10 @@ export function KpiCard({
   tone?: 'primary' | 'success' | 'warning' | 'danger' | 'info';
 }) {
   return (
-    <CCard className={`h-100 border-top border-top-3 border-top-${tone}`}>
+    <CCard className="h-100 kpi-card" data-tone={tone}>
       <CCardBody>
-        <div className="text-body-secondary small text-uppercase fw-semibold">{term ? <Explain term={term}>{label}</Explain> : label}</div>
-        <div className="fs-2 fw-semibold">{value}</div>
+        <div className="kpi-label">{term ? <Explain term={term}>{label}</Explain> : label}</div>
+        <div className="kpi-value">{value}</div>
         {sub && <div className="text-body-secondary small">{sub}</div>}
       </CCardBody>
     </CCard>
