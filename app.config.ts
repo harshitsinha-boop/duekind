@@ -6,7 +6,9 @@ export const ESCALATION_CHANNEL = '#collections-escalations';
 export const APP = {
   name: 'DueKind',
   /** Big line on the home hero. */
-  headline: 'Collect overdue payments kindly, in the borrower’s own language.',
+  headline: 'Meet Asha, the voice AI that collects overdue payments kindly.',
+  /** The line under the headline: what it does, in one breath. */
+  heroLead: 'It calls in English, Hindi, Hinglish or Arabic, confirms who it is talking to, offers plans inside the lender’s limits, and hands anyone in hardship to a person.',
   tagline: 'A polite, multilingual voice agent that collects overdue payments in India and the UAE – and never breaks the rules.',
   repoUrl: 'https://github.com/harshitsinha-boop/duekind',
   problem: 'Lenders chase thousands of overdue borrowers by phone. Calls are slow, scripts are rigid, and one rude or careless call can mean a regulator complaint.',

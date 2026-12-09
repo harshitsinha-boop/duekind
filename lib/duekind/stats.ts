@@ -24,8 +24,10 @@ export async function portfolioStats(): Promise<PortfolioStats | null> {
   };
 }
 
-/** A good first account for the home-page demo: Hinglish/Hindi payment-plan account near the top of the queue. */
+/** A good first account for the home-page demo: an English-speaking payment-plan account near the top of the queue (the demo is in English; the language picker still offers the others). */
 export async function demoAccountId(): Promise<string | null> {
+  const [en] = await query<any>(`SELECT id FROM accounts WHERE market = 'IN' AND language = 'en' AND strategy = 'Payment plan' AND amount_due_inr BETWEEN 20000 AND 400000 ORDER BY priority_score DESC LIMIT 1`);
+  if (en) return en.id;
   const [r] = await query<any>(`SELECT id FROM accounts WHERE market = 'IN' AND strategy = 'Payment plan' AND amount_due_inr BETWEEN 20000 AND 400000 ORDER BY priority_score DESC LIMIT 1`);
   if (r) return r.id;
   const [x] = await query<any>(`SELECT id FROM accounts ORDER BY priority_score DESC LIMIT 1`);

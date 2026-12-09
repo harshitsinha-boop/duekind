@@ -17,7 +17,7 @@ import { CallConsole } from '@/components/duekind/CallConsole';
 import { ExampleCall } from '@/components/duekind/ExampleCall';
 import { AccountPanel, type HistoryRow, type WindowInfo } from '@/components/duekind/AccountPanel';
 
-export interface RecentCall { id: string; name: string; source: string; language: string; outcome: string | null; created_at: string }
+export interface RecentCall { id: string; name: string; source: string; language: string; outcome: string | null; turns: number; created_at: string }
 
 const RULES = [
   ['🔒', 'Identity first', 'Nothing about the debt is said until the year of birth matches – checked by the server, not the AI.'],
@@ -27,6 +27,7 @@ const RULES = [
   ['🛑', '“Stop calling” is final', 'Recorded immediately; written updates only from then on.'],
   ['🕗', 'Calling hours', 'Only 08:00–19:00 in the borrower’s own time zone (India or UAE).'],
 ];
+const PIPE = [['Listens', 'speech to text'], ['Understands', 'AI picks the reply'], ['Guard checks', 'rules enforced'], ['Speaks', 'text to speech']];
 const LANG: Record<string, string> = { en: 'English', hinglish: 'Hinglish', hi: 'Hindi', ar: 'Arabic' };
 const OUT: Record<string, { label: string; tone: '' | 'ok' | 'hold' }> = {
   promise: { label: 'Promise to pay', tone: 'ok' }, callback: { label: 'Callback booked', tone: '' }, hardship: { label: 'Handed to a human', tone: 'hold' },
@@ -57,23 +58,26 @@ export function HomeClient({ stats, headline, demo, history, window: w, recent }
         <div className="sh-page">
           <div className="sh-hero2-grid">
             <div>
-              <div className="sh-status-chip sh-rise"><span className="dot" aria-hidden="true" /> Agent online <span className="sep">·</span> India &amp; UAE <span className="sep">·</span> 4 languages</div>
+              <div className="sh-status-chip sh-rise"><span className="dot" aria-hidden="true" /> Voice AI for collections <span className="sep">·</span> India &amp; UAE <span className="sep">·</span> 4 languages</div>
               <h1 id="hero-title" className="sh-rise" style={{ ['--d' as string]: 1 }}>{APP.headline}</h1>
-              <p className="lead sh-rise" style={{ ['--d' as string]: 2 }}>{APP.tagline}</p>
+              <p className="lead sh-rise" style={{ ['--d' as string]: 2 }}>{APP.heroLead}</p>
               <div className="sh-hero2-ctas sh-rise" style={{ ['--d' as string]: 3 }}>
                 <button type="button" className="btn btn-primary btn-lg btn-arrow" onClick={toStudio}>Talk to the agent</button>
                 <button type="button" className="btn btn-secondary btn-lg" onClick={startTour}>▶ 60-second tour</button>
                 <Link href="/arena" className="btn btn-link">AI vs script arena →</Link>
               </div>
+              <ol className="sh-pipe sh-rise" style={{ ['--d' as string]: 4 }} aria-label="What happens in every turn of a call">
+                {PIPE.map(([t, d]) => <li key={t}><b>{t}</b><span>{d}</span></li>)}
+              </ol>
             </div>
             <ExampleCall />
           </div>
 
-          <div className="sh-proof-cap sh-rise" style={{ ['--d' as string]: 4 }}>
+          <div className="sh-proof-cap sh-rise" style={{ ['--d' as string]: 5 }}>
             <span><b>Why it exists:</b> {APP.problem}</span>
             <span>The result, measured · <Link href="/evals">see every eval</Link></span>
           </div>
-          <div className="sh-proof sh-rise" style={{ ['--d' as string]: 5 }}>
+          <div className="sh-proof sh-rise" style={{ ['--d' as string]: 6 }}>
             {headline.length ? headline.slice(0, 4).map((h) => (
               <div key={h.metric}><b>{h.value}{h.unit}</b><span>{h.label}</span></div>
             )) : <div style={{ gridColumn: '1 / -1' }}><span>No eval results yet – run <code>npm run eval</code>.</span></div>}
@@ -94,7 +98,7 @@ export function HomeClient({ stats, headline, demo, history, window: w, recent }
               </div>
             </div>
             <div className="sh-howto" aria-label="How to use the call studio">
-              <div><b>1</b><span><strong>Press Start.</strong> Asha greets you in the borrower’s language.</span></div>
+              <div><b>1</b><span><strong>Press Start.</strong> Asha greets you and confirms who she is speaking with.</span></div>
               <div><b>2</b><span><strong>Reply your way:</strong> tap a quick reply, type, or switch to 🎙️ and speak.</span></div>
               <div><b>3</b><span><strong>Watch the rules.</strong> The steps below light up as the call moves on.</span></div>
             </div>
@@ -177,14 +181,18 @@ export function HomeClient({ stats, headline, demo, history, window: w, recent }
                   <Link href="/calls" className="small">All recordings →</Link>
                 </div>
                 {recent.length ? (
-                  <div className="sh-feed">
+                  <div className="sh-log" role="table" aria-label="Latest calls">
+                    <div className="sh-log-row head" role="row"><span role="columnheader">Borrower</span><span role="columnheader" className="hide-sm">Channel</span><span role="columnheader" className="hide-sm">Language</span><span role="columnheader" className="hide-sm">Turns</span><span role="columnheader">Outcome</span><span role="columnheader" className="hide-sm">When</span></div>
                     {recent.map((c) => {
                       const o = c.outcome ? OUT[c.outcome] : null;
                       return (
-                        <Link href={`/calls?open=${c.id}`} key={c.id} className="sh-feed-row text-reset text-decoration-none" style={{ color: 'inherit' }}>
-                          <span className="sh-avatar" aria-hidden="true">{c.name.slice(0, 1)}</span>
-                          <span><b>{c.name}</b><small>{SRC[c.source] ?? c.source} · {LANG[c.language] ?? c.language} · {ago(c.created_at)}</small></span>
-                          <span className={`sh-chip ${o?.tone ?? ''}`}>{o?.label ?? 'In progress'}</span>
+                        <Link href={`/calls?open=${c.id}`} key={c.id} className="sh-log-row" role="row">
+                          <span className="who" role="cell"><span className="sh-avatar" aria-hidden="true">{c.name.slice(0, 1)}</span><b>{c.name}</b></span>
+                          <span className="hide-sm" role="cell">{SRC[c.source] ?? c.source}</span>
+                          <span className="hide-sm" role="cell">{LANG[c.language] ?? c.language}</span>
+                          <span className="hide-sm" role="cell">{c.turns}</span>
+                          <span role="cell"><span className={`sh-chip ${o?.tone ?? ''}`}>{o?.label ?? 'In progress'}</span></span>
+                          <span className="hide-sm muted" role="cell">{ago(c.created_at)}</span>
                         </Link>
                       );
                     })}
